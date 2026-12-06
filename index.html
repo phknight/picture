@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#141414">
+  <title>순번 카메라</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon.png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .top-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(20, 20, 20, 0.95);
+      z-index: 10;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .company-input {
+      flex: 1;
+      background: #222;
+      color: #fff;
+      border: 1px solid #444;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 14px;
+      user-select: text;
+    }
+    .company-input::placeholder { color: #888; }
+    .counter-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-small {
+      background: #333;
+      color: #fff;
+      border: 1px solid #555;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-small:active { background: #555; }
+    .btn-reset { background: #991b1b; border-color: #dc2626; font-size: 13px; }
+    .current-num-display {
+      font-size: 18px;
+      font-weight: 800;
+      color: #facc15;
+      min-width: 55px;
+      text-align: center;
+    }
+    .camera-container {
+      position: relative;
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      background: #111;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .preview-tag {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      background: rgba(0, 0, 0, 0.6);
+      color: #ffffff;
+      border: 1.5px solid rgba(255, 255, 255, 0.75);
+      padding: 6px 12px;
+      border-radius: 6px;
+      text-align: right;
+      pointer-events: none;
+      line-height: 1.25;
+    }
+    .preview-company {
+      font-size: 12px;
+      color: #e5e7eb;
+      font-weight: 600;
+      display: block;
+    }
+    .preview-number {
+      font-size: 24px;
+      font-weight: 900;
+      color: #ffffff;
+      display: block;
+    }
+    .bottom-bar {
+      height: 100px;
+      background: rgba(20, 20, 20, 0.95);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .shutter-btn {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      background: #fff;
+      border: 5px solid #888;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .shutter-btn:active {
+      transform: scale(0.9);
+      background: #ddd;
+    }
+    .toast {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(34, 197, 94, 0.9);
+      color: #fff;
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: bold;
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="row">
+      <input type="text" id="companyInput" class="company-input" placeholder="회사명 입력 (자동 저장됨)" oninput="saveCompany()">
+      <button class="btn-small btn-reset" onclick="resetNum()">1번 초기화</button>
+    </div>
+    <div class="row" style="justify-content: center;">
+      <div class="counter-control">
+        <button class="btn-small" onclick="changeNum(-1)">-1</button>
+        <div class="current-num-display" id="numDisplay">1번</div>
+        <button class="btn-small" onclick="changeNum(1)">+1</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="camera-container">
+    <video id="video" autoplay playsinline></video>
+    <div class="preview-tag" id="previewTag">
+      <span class="preview-company" id="previewCompany"></span>
+      <span class="preview-number" id="previewNumber">1</span>
+    </div>
+    <div class="toast" id="toast">저장 완료!</div>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="shutter-btn" onclick="takePhoto()" aria-label="촬영"></button>
+  </div>
+
+  <canvas id="canvas" style="display:none;"></canvas>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js');
+    }
+
+    let currentNum = parseInt(localStorage.getItem('seq_cam_num')) || 1;
+    let companyName = localStorage.getItem('seq_cam_company') || '';
+
+    const numDisplay = document.getElementById('numDisplay');
+    const companyInput = document.getElementById('companyInput');
+    const previewCompany = document.getElementById('previewCompany');
+    const previewNumber = document.getElementById('previewNumber');
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const toast = document.getElementById('toast');
+
+    companyInput.value = companyName;
+
+    function saveCompany() {
+      companyName = companyInput.value.trim();
+      localStorage.setItem('seq_cam_company', companyName);
+      updateUI();
+    }
+
+    function updateUI() {
+      numDisplay.textContent = currentNum + '번';
+      previewNumber.textContent = currentNum;
+      previewCompany.textContent = companyName;
+      previewCompany.style.display = companyName ? 'block' : 'none';
+      localStorage.setItem('seq_cam_num', currentNum);
+    }
+
+    function changeNum(delta) {
+      if (currentNum + delta >= 1) {
+        currentNum += delta;
+        updateUI();
+      }
+    }
+
+    function resetNum() {
+      if (confirm('순번을 1번으로 초기화할까요?')) {
+        currentNum = 1;
+        updateUI();
+      }
+    }
+
+    async function startCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        });
+        video.srcObject = stream;
+      } catch (err) {
+        alert('카메라 권한을 허용해 주세요.');
+      }
+    }
+
+    function takePhoto() {
+      if (!video.videoWidth) return;
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const numText = String(currentNum);
+      const numFontSize = Math.round(canvas.height * 0.038);
+      const compFontSize = Math.round(canvas.height * 0.019);
+
+      ctx.font = `900 ${numFontSize}px sans-serif`;
+      const numWidth = ctx.measureText(numText).width;
+
+      let compWidth = 0;
+      if (companyName) {
+        ctx.font = `600 ${compFontSize}px sans-serif`;
+        compWidth = ctx.measureText(companyName).width;
+      }
+
+      const contentWidth = Math.max(numWidth, compWidth);
+      const padX = Math.round(numFontSize * 0.45);
+      const padY = Math.round(numFontSize * 0.25);
+      const lineGap = companyName ? Math.round(compFontSize * 0.35) : 0;
+
+      const boxW = contentWidth + padX * 2;
+      const boxH = numFontSize + (companyName ? compFontSize + lineGap : 0) + padY * 2;
+      const margin = Math.round(canvas.height * 0.025);
+
+      const boxX = canvas.width - boxW - margin;
+      const boxY = canvas.height - boxH - margin;
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+      ctx.beginPath();
+      ctx.roundRect(boxX, boxY, boxW, boxH, Math.round(numFontSize * 0.2));
+      ctx.fill();
+
+      ctx.lineWidth = Math.max(2, Math.round(numFontSize * 0.04));
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.stroke();
+
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      const textRightX = boxX + boxW - padX;
+      let currentY = boxY + padY;
+
+      if (companyName) {
+        ctx.font = `600 ${compFontSize}px sans-serif`;
+        ctx.fillStyle = '#e5e7eb';
+        ctx.fillText(companyName, textRightX, currentY);
+        currentY += compFontSize + lineGap;
+      }
+
+      ctx.font = `900 ${numFontSize}px sans-serif`;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(numText, textRightX, currentY);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      const link = document.createElement('a');
+      const paddedNum = String(currentNum).padStart(3, '0');
+      const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
+      
+      link.download = `${paddedNum}${safeCompany}.jpg`;
+      link.href = dataUrl;
+      link.click();
+
+      showToast(`${currentNum}번 저장 완료`);
+      currentNum++;
+      updateUI();
+    }
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 1100);
+    }
+
+    updateUI();
+    startCamera();
+  </script>
+</body>
+</html>

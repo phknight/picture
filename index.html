@@ -95,6 +95,7 @@
       text-align: right;
       pointer-events: none;
       line-height: 1.25;
+      transition: all 0.2s ease;
     }
     .preview-company {
       font-size: 12px;
@@ -241,9 +242,11 @@
     let currentNum = parseInt(localStorage.getItem('seq_cam_num')) || 1;
     let companyName = localStorage.getItem('seq_cam_company') || '';
     let capturedFiles = [];
+    let physicalTilt = 0; // 0: 세로, 90: 왼쪽으로 눕힘(일반 가로), -90: 오른쪽으로 눕힘
 
     const numDisplay = document.getElementById('numDisplay');
     const companyInput = document.getElementById('companyInput');
+    const previewTag = document.getElementById('previewTag');
     const previewCompany = document.getElementById('previewCompany');
     const previewNumber = document.getElementById('previewNumber');
     const shareBtn = document.getElementById('shareBtn');
@@ -253,6 +256,41 @@
     const toast = document.getElementById('toast');
 
     companyInput.value = companyName;
+
+    // 스마트폰 물리적 기울기 감지 (자동회전 꺼져 있어도 가로/세로 정확히 판별)
+    window.addEventListener('devicemotion', (e) => {
+      const g = e.accelerationIncludingGravity;
+      if (!g) return;
+      if (Math.abs(g.x) > Math.abs(g.y) + 2) {
+        physicalTilt = g.x > 0 ? 90 : -90;
+      } else if (Math.abs(g.y) > Math.abs(g.x) + 2) {
+        physicalTilt = 0;
+      }
+      updatePreviewPosition();
+    });
+
+    function updatePreviewPosition() {
+      const isStreamPortrait = video.videoHeight > video.videoWidth;
+      if (isStreamPortrait && physicalTilt === 90) {
+        previewTag.style.right = 'auto';
+        previewTag.style.left = '16px';
+        previewTag.style.bottom = '16px';
+        previewTag.style.top = 'auto';
+        previewTag.style.transform = 'rotate(90deg)';
+      } else if (isStreamPortrait && physicalTilt === -90) {
+        previewTag.style.right = '16px';
+        previewTag.style.left = 'auto';
+        previewTag.style.bottom = 'auto';
+        previewTag.style.top = '16px';
+        previewTag.style.transform = 'rotate(-90deg)';
+      } else {
+        previewTag.style.right = '16px';
+        previewTag.style.left = 'auto';
+        previewTag.style.bottom = '16px';
+        previewTag.style.top = 'auto';
+        previewTag.style.transform = 'none';
+      }
+    }
 
     function saveCompany() {
       companyName = companyInput.value.trim();
@@ -318,12 +356,33 @@
     function takePhoto() {
       if (!video.videoWidth) return;
 
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
+      let vw = video.videoWidth;
+      let vh = video.videoHeight;
+      const isStreamPortrait = vh > vw;
+      let rotateDeg = 0;
+
+      // 브라우저는 세로 고정인데 폰을 가로로 눕혀 찍은 경우 자동 회전 보정
+      if (isStreamPortrait && physicalTilt !== 0) {
+        rotateDeg = physicalTilt;
+        canvas.width = vh;
+        canvas.height = vw;
+      } else {
+        canvas.width = vw;
+        canvas.height = vh;
+      }
 
       const ctx = canvas.getContext('2d');
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      ctx.save();
+      if (rotateDeg !== 0) {
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate(rotateDeg * Math.PI / 180);
+        ctx.drawImage(video, -vw / 2, -vh / 2, vw, vh);
+      } else {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      }
+      ctx.restore();
 
+      // 회전이 끝난 정방향 가로 사진의 우측 하단에 태그 그리기
       const baseHeight = Math.min(canvas.width, canvas.height);
       const numText = String(currentNum);
       const numFontSize = Math.round(baseHeight * 0.045);

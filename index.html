@@ -242,7 +242,7 @@
     let currentNum = parseInt(localStorage.getItem('seq_cam_num')) || 1;
     let companyName = localStorage.getItem('seq_cam_company') || '';
     let capturedFiles = [];
-    let physicalTilt = 0; // 0: 세로, 90: 왼쪽으로 눕힘(일반 가로), -90: 오른쪽으로 눕힘
+    let physicalTilt = 0;
 
     const numDisplay = document.getElementById('numDisplay');
     const companyInput = document.getElementById('companyInput');
@@ -257,7 +257,54 @@
 
     companyInput.value = companyName;
 
-    // 스마트폰 물리적 기울기 감지 (자동회전 꺼져 있어도 가로/세로 정확히 판별)
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('SeqCamDB', 1);
+        req.onupgradeneeded = (e) => {
+          e.target.result.createObjectStore('photos', { autoIncrement: true });
+        };
+        req.onsuccess = (e) => resolve(e.target.result);
+        req.onerror = (e) => reject(e);
+      });
+    }
+
+    async function loadSavedPhotos() {
+      const db = await openDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction('photos', 'readonly');
+        const store = tx.objectStore('photos');
+        const req = store.getAll();
+        req.onsuccess = () => {
+          capturedFiles = req.result.map(item => new File([item.blob], item.name, { type: 'image/jpeg' }));
+          updateUI();
+          resolve();
+        };
+      });
+    }
+
+    async function savePhotoToDB(file) {
+      const db = await openDB();
+      const tx = db.transaction('photos', 'readwrite');
+      tx.objectStore('photos').add({ name: file.name, blob: file });
+    }
+
+    async function removeLastPhotoFromDB() {
+      const db = await openDB();
+      const tx = db.transaction('photos', 'readwrite');
+      const store = tx.objectStore('photos');
+      const keysReq = store.getAllKeys();
+      keysReq.onsuccess = () => {
+        const keys = keysReq.result;
+        if (keys.length > 0) store.delete(keys[keys.length - 1]);
+      };
+    }
+
+    async function clearAllPhotosFromDB() {
+      const db = await openDB();
+      const tx = db.transaction('photos', 'readwrite');
+      tx.objectStore('photos').clear();
+    }
+
     window.addEventListener('devicemotion', (e) => {
       const g = e.accelerationIncludingGravity;
       if (!g) return;
@@ -291,7 +338,6 @@
         previewTag.style.transform = 'none';
       }
     }
-
     function saveCompany() {
       companyName = companyInput.value.trim();
       localStorage.setItem('seq_cam_company', companyName);
@@ -317,20 +363,22 @@
       }
     }
 
-    function undoLastPhoto() {
+    async function undoLastPhoto() {
       if (capturedFiles.length === 0) {
         alert('취소할 사진이 없습니다.');
         return;
       }
       capturedFiles.pop();
+      await removeLastPhotoFromDB();
       if (currentNum > 1) currentNum--;
       updateUI();
       showToast('직전 사진 취소됨');
     }
 
-    function resetAll() {
+    async function resetAll() {
       if (confirm('모아둔 사진을 비우고 1번으로 초기화할까요?')) {
         capturedFiles = [];
+        await clearAllPhotosFromDB();
         currentNum = 1;
         updateUI();
         showToast('1번으로 초기화됨');
@@ -361,7 +409,6 @@
       const isStreamPortrait = vh > vw;
       let rotateDeg = 0;
 
-      // 브라우저는 세로 고정인데 폰을 가로로 눕혀 찍은 경우 자동 회전 보정
       if (isStreamPortrait && physicalTilt !== 0) {
         rotateDeg = physicalTilt;
         canvas.width = vh;
@@ -382,7 +429,6 @@
       }
       ctx.restore();
 
-      // 회전이 끝난 정방향 가로 사진의 우측 하단에 태그 그리기
       const baseHeight = Math.min(canvas.width, canvas.height);
       const numText = String(currentNum);
       const numFontSize = Math.round(baseHeight * 0.045);
@@ -438,10 +484,11 @@
       const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
       const fileName = `${paddedNum}${safeCompany}.jpg`;
 
-      canvas.toBlob((blob) => {
+      canvas.toBlob(async (blob) => {
         const file = new File([blob], fileName, { type: 'image/jpeg' });
         capturedFiles.push(file);
-        showToast(`${currentNum}번 촬영 완료 (총 ${capturedFiles.length}장)`);
+        await savePhotoToDB(file);
+        showToast(`${currentNum}번 저장 완료 (누적 ${capturedFiles.length}장)`);
         currentNum++;
         updateUI();
       }, 'image/jpeg', 0.92);
@@ -458,6 +505,7 @@
           });
           if (confirm('전송이 완료되었나요? 모아둔 사진을 비우고 1번으로 초기화할까요?')) {
             capturedFiles = [];
+            await clearAllPhotosFromDB();
             currentNum = 1;
             updateUI();
           }
@@ -474,7 +522,7 @@
       setTimeout(() => toast.classList.remove('show'), 1100);
     }
 
-    updateUI();
+    loadSavedPhotos();
     startCamera();
   </script>
 </body>

@@ -31,7 +31,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
     }
     .company-input {
       flex: 1;
@@ -48,36 +48,25 @@
     .counter-control {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
     }
     .btn-small {
       background: #333;
       color: #fff;
       border: 1px solid #555;
       border-radius: 6px;
-      padding: 5px 10px;
+      padding: 5px 12px;
       font-size: 14px;
       font-weight: bold;
       cursor: pointer;
     }
     .btn-small:active { background: #555; }
     .btn-reset { background: #991b1b; border-color: #dc2626; font-size: 12px; white-space: nowrap; }
-    .btn-flash {
-      background: #27272a;
-      border-color: #555;
-      font-size: 12px;
-      white-space: nowrap;
-    }
-    .btn-flash.on {
-      background: #eab308;
-      color: #000;
-      border-color: #fde047;
-    }
     .current-num-display {
       font-size: 16px;
       font-weight: 800;
       color: #facc15;
-      min-width: 48px;
+      min-width: 52px;
       text-align: center;
     }
     .camera-container {
@@ -174,10 +163,10 @@
     @media (orientation: landscape) {
       body { flex-direction: row; }
       .top-bar {
-        width: 175px;
+        width: 170px;
         height: 100%;
         justify-content: center;
-        gap: 12px;
+        gap: 14px;
         border-right: 1px solid #333;
       }
       .row { flex-direction: column; align-items: stretch; }
@@ -216,13 +205,12 @@
       <input type="text" id="companyInput" class="company-input" placeholder="회사명 입력" oninput="saveCompany()">
       <button class="btn-small btn-reset" onclick="resetAll()">전체 초기화</button>
     </div>
-    <div class="row">
+    <div class="row" style="justify-content: center;">
       <div class="counter-control">
         <button class="btn-small" onclick="changeNum(-1)">-1</button>
         <div class="current-num-display" id="numDisplay">1번</div>
         <button class="btn-small" onclick="changeNum(1)">+1</button>
       </div>
-      <button class="btn-small btn-flash" id="flashBtn" onclick="toggleFlash()">플래시 OFF</button>
     </div>
   </div>
 
@@ -255,8 +243,6 @@
     let companyName = localStorage.getItem('seq_cam_company') || '';
     let capturedFiles = [];
     let physicalTilt = 0;
-    let videoTrack = null;
-    let isFlashOn = false;
 
     const numDisplay = document.getElementById('numDisplay');
     const companyInput = document.getElementById('companyInput');
@@ -265,27 +251,11 @@
     const previewNumber = document.getElementById('previewNumber');
     const shareBtn = document.getElementById('shareBtn');
     const photoCountText = document.getElementById('photoCountText');
-    const flashBtn = document.getElementById('flashBtn');
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
     const toast = document.getElementById('toast');
 
     companyInput.value = companyName;
-
-    async function toggleFlash() {
-      if (!videoTrack) return;
-      try {
-        isFlashOn = !isFlashOn;
-        await videoTrack.applyConstraints({
-          advanced: [{ torch: isFlashOn }]
-        });
-        flashBtn.textContent = isFlashOn ? '플래시 ON' : '플래시 OFF';
-        flashBtn.classList.toggle('on', isFlashOn);
-      } catch (err) {
-        isFlashOn = false;
-        alert('현재 브라우저에서는 플래시를 제어할 수 없습니다. 크롬(Chrome) 앱에서 열어주세요!');
-      }
-    }
 
     function openDB() {
       return new Promise((resolve, reject) => {
@@ -345,6 +315,7 @@
       }
       updatePreviewPosition();
     });
+
     function updatePreviewPosition() {
       const isStreamPortrait = video.videoHeight > video.videoWidth;
       if (isStreamPortrait && physicalTilt === 90) {
@@ -367,7 +338,6 @@
         previewTag.style.transform = 'none';
       }
     }
-
     function saveCompany() {
       companyName = companyInput.value.trim();
       localStorage.setItem('seq_cam_company', companyName);
@@ -417,7 +387,7 @@
 
     async function startCamera() {
       try {
-        let stream = await navigator.mediaDevices.getUserMedia({
+        const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: 'environment' },
             width: { ideal: 2560 },
@@ -425,38 +395,7 @@
           },
           audio: false
         });
-        let track = stream.getVideoTracks()[0];
-
-        // 멀티 카메라 기종에서 플래시(torch)가 달린 메인 후면 렌즈 자동 탐색
-        if (!track.getCapabilities || !track.getCapabilities().torch) {
-          const devices = await navigator.mediaDevices.enumerateDevices();
-          const videoDevices = devices.filter(d => d.kind === 'videoinput');
-          
-          for (const device of videoDevices) {
-            try {
-              const testStream = await navigator.mediaDevices.getUserMedia({
-                video: {
-                  deviceId: { exact: device.deviceId },
-                  width: { ideal: 2560 },
-                  height: { ideal: 1440 }
-                },
-                audio: false
-              });
-              const testTrack = testStream.getVideoTracks()[0];
-              if (testTrack.getCapabilities && testTrack.getCapabilities().torch) {
-                stream.getTracks().forEach(t => t.stop());
-                stream = testStream;
-                track = testTrack;
-                break;
-              } else {
-                testStream.getTracks().forEach(t => t.stop());
-              }
-            } catch (e) {}
-          }
-        }
-
         video.srcObject = stream;
-        videoTrack = track;
       } catch (err) {
         alert('카메라 권한을 허용해 주세요.');
       }

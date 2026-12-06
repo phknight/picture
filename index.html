@@ -577,8 +577,41 @@
       }
     }
 
+    function playShutterSound() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        const osc1 = ctx.createOscillator();
+        const gain1 = ctx.createGain();
+        osc1.type = 'triangle';
+        osc1.frequency.setValueAtTime(1100, now);
+        osc1.frequency.exponentialRampToValueAtTime(180, now + 0.045);
+        gain1.gain.setValueAtTime(0.4, now);
+        gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.045);
+        osc1.connect(gain1);
+        gain1.connect(ctx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.045);
+
+        const osc2 = ctx.createOscillator();
+        const gain2 = ctx.createGain();
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(850, now + 0.055);
+        osc2.frequency.exponentialRampToValueAtTime(120, now + 0.11);
+        gain2.gain.setValueAtTime(0.35, now + 0.055);
+        gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.11);
+        osc2.connect(gain2);
+        gain2.connect(ctx.destination);
+        osc2.start(now + 0.055);
+        osc2.stop(now + 0.11);
+      } catch (e) {}
+    }
+
     function takePhoto() {
       if (!video.videoWidth) return;
+      playShutterSound();
 
       let vw = video.videoWidth;
       let vh = video.videoHeight;
@@ -681,7 +714,7 @@
           });
           if (confirm('전송이 완료되었나요? 보관함을 비우고 1번으로 초기화할까요?')) {
             capturedFiles = [];
-            await syncAllPhotosToDB();
+            await syncAllPhotosFromDB();
             currentNum = 1;
             updateUI();
             renderGallery();
@@ -705,6 +738,3 @@
   </script>
 </body>
 </html>
-
-
-

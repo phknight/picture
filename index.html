@@ -19,6 +19,19 @@
       flex-direction: column;
       overflow: hidden;
     }
+
+    /* 탭 화면 전환 영역 */
+    .tab-view {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .tab-view.active {
+      display: flex;
+    }
+
+    /* 상단 컨트롤 바 */
     .top-bar {
       display: flex;
       flex-direction: column;
@@ -69,6 +82,8 @@
       min-width: 54px;
       text-align: center;
     }
+
+    /* 카메라 영역 */
     .camera-container {
       position: relative;
       flex: 1;
@@ -109,17 +124,19 @@
       color: #ffffff;
       display: block;
     }
-    .bottom-bar {
-      min-height: 96px;
-      padding: 12px 12px max(16px, env(safe-area-inset-bottom)) 12px;
+
+    /* 셔터 영역 */
+    .shutter-area {
+      height: 88px;
       background: rgba(20, 20, 20, 0.96);
       display: flex;
-      justify-content: space-around;
+      justify-content: center;
       align-items: center;
+      border-top: 1px solid #262626;
     }
     .shutter-btn {
-      width: 66px;
-      height: 66px;
+      width: 64px;
+      height: 64px;
       border-radius: 50%;
       background: #fff;
       border: 5px solid #888;
@@ -130,38 +147,114 @@
       transform: scale(0.9);
       background: #ddd;
     }
-    .btn-share {
+
+    /* 보관함 탭 영역 */
+    .gallery-header {
+      padding: max(38px, calc(env(safe-area-inset-top) + 12px)) 16px 12px 16px;
+      background: #141414;
+      border-bottom: 1px solid #333;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .gallery-title { font-size: 16px; font-weight: 800; }
+    .gallery-grid {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      align-content: start;
+      background: #0a0a0a;
+    }
+    .empty-msg {
+      grid-column: 1 / -1;
+      text-align: center;
+      color: #777;
+      margin-top: 60px;
+      font-size: 14px;
+    }
+    .gallery-item {
+      background: #1e1e1e;
+      border: 1px solid #333;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .gallery-item img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      cursor: pointer;
+    }
+    .gallery-item-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      font-size: 12px;
+      color: #ddd;
+    }
+    .btn-del-item {
+      background: #991b1b;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .gallery-footer {
+      padding: 10px 14px;
+      background: #141414;
+      border-top: 1px solid #333;
+    }
+    .btn-share-full {
+      width: 100%;
       background: #fee500;
       color: #191919;
       border: none;
       border-radius: 10px;
-      padding: 12px 14px;
-      font-size: 13px;
+      padding: 13px;
+      font-size: 15px;
       font-weight: 800;
       cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      line-height: 1.2;
-      min-width: 82px;
     }
-    .btn-share:disabled {
+    .btn-share-full:disabled {
       background: #333;
       color: #777;
       cursor: not-allowed;
     }
-    .btn-clear-photos {
-      background: #27272a;
-      color: #d4d4d8;
-      border: 1px solid #444;
-      border-radius: 8px;
-      padding: 10px 10px;
-      font-size: 12px;
-      cursor: pointer;
-      min-width: 72px;
+
+    /* 하단 고정 탭 바 */
+    .tab-bar {
+      display: flex;
+      background: #111;
+      border-top: 1px solid #333;
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
     }
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      color: #888;
+      border: none;
+      padding: 12px 0;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      border-top: 3px solid transparent;
+    }
+    .tab-btn.active {
+      color: #facc15;
+      border-top-color: #facc15;
+      background: #1a1a1a;
+    }
+
+    /* 가로 모드 대응 */
     @media (orientation: landscape) {
-      body { flex-direction: row; }
+      #cameraTab.active { flex-direction: row; }
       .top-bar {
         width: 170px;
         height: 100%;
@@ -172,14 +265,16 @@
       }
       .row { flex-direction: column; align-items: stretch; }
       .counter-control { justify-content: space-between; }
-      .bottom-bar {
-        width: 110px;
+      .shutter-area {
+        width: 96px;
         height: 100%;
-        flex-direction: column;
+        border-top: none;
         border-left: 1px solid #333;
-        padding: 14px 6px;
       }
+      .gallery-header { padding: 10px 16px; }
+      .gallery-grid { grid-template-columns: repeat(3, 1fr); }
     }
+
     .toast {
       position: absolute;
       top: 16px;
@@ -198,48 +293,98 @@
       white-space: nowrap;
     }
     .toast.show { opacity: 1; }
+
+    /* 크게 보기 확대창 */
+    .zoom-overlay {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      z-index: 200;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+    .zoom-overlay.open { display: flex; }
+    .zoom-overlay img {
+      max-width: 100%;
+      max-height: 85dvh;
+      object-fit: contain;
+    }
+    .zoom-close {
+      margin-top: 14px;
+      background: #333;
+      color: #fff;
+      border: 1px solid #666;
+      padding: 8px 24px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: bold;
+    }
   </style>
 </head>
 <body>
-  <div class="top-bar">
-    <div class="row">
-      <input type="text" id="companyInput" class="company-input" placeholder="회사명 입력" oninput="saveCompany()">
-      <button class="btn-small btn-reset" onclick="resetAll()">전체 초기화</button>
-    </div>
-    <div class="row" style="justify-content: center;">
-      <div class="counter-control">
-        <button class="btn-small" onclick="changeNum(-1)">-1</button>
-        <div class="current-num-display" id="numDisplay">1번</div>
-        <button class="btn-small" onclick="changeNum(1)">+1</button>
+  <!-- 탭 1: 카메라 촬영 화면 -->
+  <div id="cameraTab" class="tab-view active">
+    <div class="top-bar">
+      <div class="row">
+        <input type="text" id="companyInput" class="company-input" placeholder="회사명 입력" oninput="saveCompany()">
+        <button class="btn-small btn-reset" onclick="resetAll()">전체 초기화</button>
+      </div>
+      <div class="row" style="justify-content: center;">
+        <div class="counter-control">
+          <button class="btn-small" onclick="changeNum(-1)">-1</button>
+          <div class="current-num-display" id="numDisplay">1번</div>
+          <button class="btn-small" onclick="changeNum(1)">+1</button>
+        </div>
       </div>
     </div>
-  </div>
 
-  <div class="camera-container">
-    <video id="video" autoplay playsinline></video>
-    <div class="preview-tag" id="previewTag">
-      <span class="preview-company" id="previewCompany"></span>
-      <span class="preview-number" id="previewNumber">1</span>
+    <div class="camera-container">
+      <video id="video" autoplay playsinline></video>
+      <div class="preview-tag" id="previewTag">
+        <span class="preview-company" id="previewCompany"></span>
+        <span class="preview-number" id="previewNumber">1</span>
+      </div>
+      <div class="toast" id="toast">촬영됨!</div>
     </div>
-    <div class="toast" id="toast">촬영됨!</div>
+
+    <div class="shutter-area">
+      <button class="shutter-btn" onclick="takePhoto()" aria-label="촬영"></button>
+    </div>
   </div>
 
-  <div class="bottom-bar">
-    <button class="btn-clear-photos" onclick="undoLastPhoto()">직전 취소</button>
-    <button class="shutter-btn" onclick="takePhoto()" aria-label="촬영"></button>
-    <button class="btn-share" id="shareBtn" onclick="sharePhotos()" disabled>
-      <span>카톡 전송</span>
-      <span id="photoCountText" style="font-size:11px; margin-top:2px;">(0장)</span>
-    </button>
+  <!-- 탭 2: 보관함(사진 확인 및 카톡 전송) 화면 -->
+  <div id="galleryTab" class="tab-view">
+    <div class="gallery-header">
+      <span class="gallery-title" id="galleryTitle">보관함 (0장)</span>
+      <button class="btn-small btn-reset" onclick="resetAll()">전체 초기화</button>
+    </div>
+    <div class="gallery-grid" id="galleryGrid"></div>
+    <div class="gallery-footer">
+      <button class="btn-share-full" id="shareBtn" onclick="sharePhotos()" disabled>
+        카카오톡으로 일괄 전송하기 (0장)
+      </button>
+    </div>
+  </div>
+
+  <!-- 하단 고정 탭 메뉴 -->
+  <div class="tab-bar">
+    <button class="tab-btn active" id="tabBtnCamera" onclick="switchTab('camera')">📷 카메라 촬영</button>
+    <button class="tab-btn" id="tabBtnGallery" onclick="switchTab('gallery')">🖼️ 보관함 (0장)</button>
+  </div>
+
+  <!-- 크게 확대 보기 -->
+  <div class="zoom-overlay" id="zoomOverlay" onclick="closeZoom()">
+    <img id="zoomImg" src="" alt="확대 사진">
+    <button class="zoom-close">터치하여 닫기</button>
   </div>
 
   <canvas id="canvas" style="display:none;"></canvas>
 
   <script>
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(regs => {
-        for (let r of regs) r.unregister();
-      });
+      navigator.serviceWorker.register('./sw.js');
     }
 
     let currentNum = parseInt(localStorage.getItem('seq_cam_num')) || 1;
@@ -253,12 +398,21 @@
     const previewCompany = document.getElementById('previewCompany');
     const previewNumber = document.getElementById('previewNumber');
     const shareBtn = document.getElementById('shareBtn');
-    const photoCountText = document.getElementById('photoCountText');
+    const tabBtnGallery = document.getElementById('tabBtnGallery');
+    const galleryTitle = document.getElementById('galleryTitle');
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
     const toast = document.getElementById('toast');
 
     companyInput.value = companyName;
+
+    function switchTab(tabName) {
+      document.getElementById('cameraTab').classList.toggle('active', tabName === 'camera');
+      document.getElementById('galleryTab').classList.toggle('active', tabName === 'gallery');
+      document.getElementById('tabBtnCamera').classList.toggle('active', tabName === 'camera');
+      document.getElementById('tabBtnGallery').classList.toggle('active', tabName === 'gallery');
+      if (tabName === 'gallery') renderGallery();
+    }
 
     function openDB() {
       return new Promise((resolve, reject) => {
@@ -285,29 +439,56 @@
       });
     }
 
-    async function savePhotoToDB(file) {
-      const db = await openDB();
-      const tx = db.transaction('photos', 'readwrite');
-      tx.objectStore('photos').add({ name: file.name, blob: file });
-    }
-
-    async function removeLastPhotoFromDB() {
+    async function syncAllPhotosToDB() {
       const db = await openDB();
       const tx = db.transaction('photos', 'readwrite');
       const store = tx.objectStore('photos');
-      const keysReq = store.getAllKeys();
-      keysReq.onsuccess = () => {
-        const keys = keysReq.result;
-        if (keys.length > 0) store.delete(keys[keys.length - 1]);
-      };
+      store.clear();
+      for (const file of capturedFiles) {
+        store.add({ name: file.name, blob: file });
+      }
     }
 
-    async function clearAllPhotosFromDB() {
-      const db = await openDB();
-      const tx = db.transaction('photos', 'readwrite');
-      tx.objectStore('photos').clear();
+    function renderGallery() {
+      const grid = document.getElementById('galleryGrid');
+      grid.innerHTML = '';
+
+      if (capturedFiles.length === 0) {
+        grid.innerHTML = '<div class="empty-msg">아직 촬영된 사진이 없습니다.</div>';
+        return;
+      }
+
+      capturedFiles.forEach((file, index) => {
+        const url = URL.createObjectURL(file);
+        const card = document.createElement('div');
+        card.className = 'gallery-item';
+        card.innerHTML = `
+          <img src="${url}" onclick="openZoom('${url}')">
+          <div class="gallery-item-info">
+            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${file.name}</span>
+            <button class="btn-del-item" onclick="deletePhotoAt(${index})">삭제</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
     }
 
+    function openZoom(url) {
+      document.getElementById('zoomImg').src = url;
+      document.getElementById('zoomOverlay').classList.add('open');
+    }
+
+    function closeZoom() {
+      document.getElementById('zoomOverlay').classList.remove('open');
+    }
+
+    async function deletePhotoAt(index) {
+      if (!confirm('이 사진을 삭제할까요?')) return;
+      capturedFiles.splice(index, 1);
+      await syncAllPhotosToDB();
+      updateUI();
+      renderGallery();
+    }
     window.addEventListener('devicemotion', (e) => {
       const g = e.accelerationIncludingGravity;
       if (!g) return;
@@ -341,6 +522,7 @@
         previewTag.style.transform = 'none';
       }
     }
+
     function saveCompany() {
       companyName = companyInput.value.trim();
       localStorage.setItem('seq_cam_company', companyName);
@@ -355,7 +537,9 @@
       localStorage.setItem('seq_cam_num', currentNum);
 
       const count = capturedFiles.length;
-      photoCountText.textContent = `(${count}장)`;
+      tabBtnGallery.textContent = `🖼️ 보관함 (${count}장)`;
+      galleryTitle.textContent = `보관함 (${count}장)`;
+      shareBtn.textContent = `카카오톡으로 일괄 전송하기 (${count}장)`;
       shareBtn.disabled = count === 0;
     }
 
@@ -366,24 +550,13 @@
       }
     }
 
-    async function undoLastPhoto() {
-      if (capturedFiles.length === 0) {
-        alert('취소할 사진이 없습니다.');
-        return;
-      }
-      capturedFiles.pop();
-      await removeLastPhotoFromDB();
-      if (currentNum > 1) currentNum--;
-      updateUI();
-      showToast('직전 사진 취소됨');
-    }
-
     async function resetAll() {
       if (confirm('모아둔 사진을 비우고 1번으로 초기화할까요?')) {
         capturedFiles = [];
-        await clearAllPhotosFromDB();
+        await syncAllPhotosToDB();
         currentNum = 1;
         updateUI();
+        renderGallery();
         showToast('1번으로 초기화됨');
       }
     }
@@ -490,8 +663,8 @@
       canvas.toBlob(async (blob) => {
         const file = new File([blob], fileName, { type: 'image/jpeg' });
         capturedFiles.push(file);
-        await savePhotoToDB(file);
-        showToast(`${currentNum}번 저장 완료 (누적 ${capturedFiles.length}장)`);
+        await syncAllPhotosToDB();
+        showToast(`${currentNum}번 촬영 완료 (보관함 ${capturedFiles.length}장)`);
         currentNum++;
         updateUI();
       }, 'image/jpeg', 0.92);
@@ -506,11 +679,13 @@
             files: capturedFiles,
             title: '현장 촬영 사진'
           });
-          if (confirm('전송이 완료되었나요? 모아둔 사진을 비우고 1번으로 초기화할까요?')) {
+          if (confirm('전송이 완료되었나요? 보관함을 비우고 1번으로 초기화할까요?')) {
             capturedFiles = [];
-            await clearAllPhotosFromDB();
+            await syncAllPhotosToDB();
             currentNum = 1;
             updateUI();
+            renderGallery();
+            switchTab('camera');
           }
         } catch (err) {
         }
@@ -530,3 +705,6 @@
   </script>
 </body>
 </html>
+
+
+

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'seq-cam-v8';
+const CACHE_NAME = 'seq-cam-v9';
 const ASSETS = [
   './',
   './index.html',

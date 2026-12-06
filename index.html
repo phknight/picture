@@ -31,7 +31,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
     .company-input {
       flex: 1;
@@ -62,6 +62,17 @@
     }
     .btn-small:active { background: #555; }
     .btn-reset { background: #991b1b; border-color: #dc2626; font-size: 12px; white-space: nowrap; }
+    .btn-flash {
+      background: #27272a;
+      border-color: #555;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .btn-flash.on {
+      background: #eab308;
+      color: #000;
+      border-color: #fde047;
+    }
     .current-num-display {
       font-size: 16px;
       font-weight: 800;
@@ -163,10 +174,10 @@
     @media (orientation: landscape) {
       body { flex-direction: row; }
       .top-bar {
-        width: 170px;
+        width: 175px;
         height: 100%;
         justify-content: center;
-        gap: 14px;
+        gap: 12px;
         border-right: 1px solid #333;
       }
       .row { flex-direction: column; align-items: stretch; }
@@ -211,6 +222,7 @@
         <div class="current-num-display" id="numDisplay">1번</div>
         <button class="btn-small" onclick="changeNum(1)">+1</button>
       </div>
+      <button class="btn-small btn-flash" id="flashBtn" onclick="toggleFlash()">플래시 OFF</button>
     </div>
   </div>
 
@@ -243,6 +255,8 @@
     let companyName = localStorage.getItem('seq_cam_company') || '';
     let capturedFiles = [];
     let physicalTilt = 0;
+    let videoTrack = null;
+    let isFlashOn = false;
 
     const numDisplay = document.getElementById('numDisplay');
     const companyInput = document.getElementById('companyInput');
@@ -251,11 +265,32 @@
     const previewNumber = document.getElementById('previewNumber');
     const shareBtn = document.getElementById('shareBtn');
     const photoCountText = document.getElementById('photoCountText');
+    const flashBtn = document.getElementById('flashBtn');
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
     const toast = document.getElementById('toast');
 
     companyInput.value = companyName;
+
+    async function toggleFlash() {
+      if (!videoTrack) return;
+      const capabilities = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+      if (!capabilities.torch) {
+        alert('현재 기기 또는 브라우저에서 플래시 제어를 지원하지 않습니다.');
+        return;
+      }
+      try {
+        isFlashOn = !isFlashOn;
+        await videoTrack.applyConstraints({
+          advanced: [{ torch: isFlashOn }]
+        });
+        flashBtn.textContent = isFlashOn ? '플래시 ON' : '플래시 OFF';
+        flashBtn.classList.toggle('on', isFlashOn);
+      } catch (err) {
+        isFlashOn = false;
+        alert('플래시를 켤 수 없습니다.');
+      }
+    }
 
     function openDB() {
       return new Promise((resolve, reject) => {
@@ -315,7 +350,6 @@
       }
       updatePreviewPosition();
     });
-
     function updatePreviewPosition() {
       const isStreamPortrait = video.videoHeight > video.videoWidth;
       if (isStreamPortrait && physicalTilt === 90) {
@@ -338,6 +372,7 @@
         previewTag.style.transform = 'none';
       }
     }
+
     function saveCompany() {
       companyName = companyInput.value.trim();
       localStorage.setItem('seq_cam_company', companyName);
@@ -396,6 +431,7 @@
           audio: false
         });
         video.srcObject = stream;
+        videoTrack = stream.getVideoTracks()[0];
       } catch (err) {
         alert('카메라 권한을 허용해 주세요.');
       }

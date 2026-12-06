@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#141414">
   <title>순번 카메라</title>
   <link rel="manifest" href="./manifest.json">
@@ -22,9 +22,9 @@
     .top-bar {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding: 8px 12px;
-      background: rgba(20, 20, 20, 0.94);
+      gap: 8px;
+      padding: max(38px, calc(env(safe-area-inset-top) + 12px)) 12px 10px 12px;
+      background: rgba(20, 20, 20, 0.96);
       z-index: 10;
     }
     .row {
@@ -39,7 +39,7 @@
       color: #fff;
       border: 1px solid #444;
       border-radius: 6px;
-      padding: 6px 10px;
+      padding: 7px 10px;
       font-size: 13px;
       user-select: text;
       min-width: 0;
@@ -55,18 +55,18 @@
       color: #fff;
       border: 1px solid #555;
       border-radius: 6px;
-      padding: 5px 12px;
+      padding: 6px 14px;
       font-size: 14px;
       font-weight: bold;
       cursor: pointer;
     }
     .btn-small:active { background: #555; }
-    .btn-reset { background: #991b1b; border-color: #dc2626; font-size: 12px; white-space: nowrap; }
+    .btn-reset { background: #991b1b; border-color: #dc2626; font-size: 12px; white-space: nowrap; padding: 7px 10px; }
     .current-num-display {
-      font-size: 16px;
+      font-size: 17px;
       font-weight: 800;
       color: #facc15;
-      min-width: 52px;
+      min-width: 54px;
       text-align: center;
     }
     .camera-container {
@@ -110,12 +110,12 @@
       display: block;
     }
     .bottom-bar {
-      height: 96px;
+      min-height: 96px;
+      padding: 12px 12px max(16px, env(safe-area-inset-bottom)) 12px;
       background: rgba(20, 20, 20, 0.96);
       display: flex;
       justify-content: space-around;
       align-items: center;
-      padding: 0 12px;
     }
     .shutter-btn {
       width: 66px;
@@ -165,6 +165,7 @@
       .top-bar {
         width: 170px;
         height: 100%;
+        padding: 12px;
         justify-content: center;
         gap: 14px;
         border-right: 1px solid #333;
@@ -236,7 +237,9 @@
 
   <script>
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js');
+      navigator.serviceWorker.getRegistrations().then(regs => {
+        for (let r of regs) r.unregister();
+      });
     }
 
     let currentNum = parseInt(localStorage.getItem('seq_cam_num')) || 1;

@@ -577,7 +577,12 @@
       }
     }
 
-    function playShutterSound() {
+    function playShutterFeedback() {
+      // 짧은 햅틱 진동 (40ms)
+      if (navigator.vibrate) {
+        navigator.vibrate(40);
+      }
+      // 셔터 사운드 (미디어 음량이 켜져 있을 때 작동)
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = new AudioCtx();
@@ -611,7 +616,7 @@
 
     function takePhoto() {
       if (!video.videoWidth) return;
-      playShutterSound();
+      playShutterFeedback();
 
       let vw = video.videoWidth;
       let vh = video.videoHeight;
@@ -714,7 +719,7 @@
           });
           if (confirm('전송이 완료되었나요? 보관함을 비우고 1번으로 초기화할까요?')) {
             capturedFiles = [];
-            await syncAllPhotosFromDB();
+            await syncAllPhotosToDB();
             currentNum = 1;
             updateUI();
             renderGallery();
@@ -738,3 +743,6 @@
   </script>
 </body>
 </html>
+
+
+

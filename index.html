@@ -318,30 +318,11 @@
     function takePhoto() {
       if (!video.videoWidth) return;
 
-      const isLandscape = window.innerWidth > window.innerHeight;
-      let vw = video.videoWidth;
-      let vh = video.videoHeight;
-      const needRotate = isLandscape && (vh > vw);
-
-      if (needRotate) {
-        canvas.width = vh;
-        canvas.height = vw;
-      } else {
-        canvas.width = vw;
-        canvas.height = vh;
-      }
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
 
       const ctx = canvas.getContext('2d');
-      ctx.save();
-
-      if (needRotate) {
-        ctx.translate(canvas.width / 2, canvas.height / 2);
-        ctx.rotate(-90 * Math.PI / 180);
-        ctx.drawImage(video, -vw / 2, -vh / 2, vw, vh);
-      } else {
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      }
-      ctx.restore();
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
       const baseHeight = Math.min(canvas.width, canvas.height);
       const numText = String(currentNum);
@@ -422,7 +403,6 @@
             updateUI();
           }
         } catch (err) {
-          // 공유창 닫음 무시
         }
       } else {
         alert('현재 브라우저에서는 다중 파일 공유를 지원하지 않습니다. 크롬 또는 삼성 인터넷 앱에서 열어주세요.');

@@ -19,19 +19,8 @@
       flex-direction: column;
       overflow: hidden;
     }
-
-    /* 탭 화면 전환 영역 */
-    .tab-view {
-      display: none;
-      flex: 1;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .tab-view.active {
-      display: flex;
-    }
-
-    /* 상단 컨트롤 바 */
+    .tab-view { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+    .tab-view.active { display: flex; }
     .top-bar {
       display: flex;
       flex-direction: column;
@@ -40,12 +29,7 @@
       background: rgba(20, 20, 20, 0.96);
       z-index: 10;
     }
-    .row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .company-input {
       flex: 1;
       background: #222;
@@ -58,11 +42,7 @@
       min-width: 0;
     }
     .company-input::placeholder { color: #888; }
-    .counter-control {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
+    .counter-control { display: flex; align-items: center; gap: 8px; }
     .btn-small {
       background: #333;
       color: #fff;
@@ -75,15 +55,7 @@
     }
     .btn-small:active { background: #555; }
     .btn-reset { background: #991b1b; border-color: #dc2626; font-size: 12px; white-space: nowrap; padding: 7px 10px; }
-    .current-num-display {
-      font-size: 17px;
-      font-weight: 800;
-      color: #facc15;
-      min-width: 54px;
-      text-align: center;
-    }
-
-    /* 카메라 영역 */
+    .current-num-display { font-size: 17px; font-weight: 800; color: #facc15; min-width: 54px; text-align: center; }
     .camera-container {
       position: relative;
       flex: 1;
@@ -93,11 +65,20 @@
       overflow: hidden;
       background: #000;
     }
-    video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
+    video { width: 100%; height: 100%; object-fit: cover; }
+    .focus-ring {
+      position: absolute;
+      width: 64px;
+      height: 64px;
+      border: 2px solid #22c55e;
+      border-radius: 50%;
+      transform: translate(-50%, -50%) scale(1.2);
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.2s ease, opacity 0.25s ease;
+      z-index: 15;
     }
+    .focus-ring.active { opacity: 1; transform: translate(-50%, -50%) scale(1); }
     .preview-tag {
       position: absolute;
       right: 16px;
@@ -112,20 +93,8 @@
       line-height: 1.25;
       transition: all 0.2s ease;
     }
-    .preview-company {
-      font-size: 12px;
-      color: #e5e7eb;
-      font-weight: 600;
-      display: block;
-    }
-    .preview-number {
-      font-size: 24px;
-      font-weight: 900;
-      color: #ffffff;
-      display: block;
-    }
-
-    /* 셔터 영역 */
+    .preview-company { font-size: 12px; color: #e5e7eb; font-weight: 600; display: block; }
+    .preview-number { font-size: 24px; font-weight: 900; color: #ffffff; display: block; }
     .shutter-area {
       height: 88px;
       background: rgba(20, 20, 20, 0.96);
@@ -143,12 +112,7 @@
       cursor: pointer;
       transition: transform 0.1s;
     }
-    .shutter-btn:active {
-      transform: scale(0.9);
-      background: #ddd;
-    }
-
-    /* 보관함 탭 영역 */
+    .shutter-btn:active { transform: scale(0.9); background: #ddd; }
     .gallery-header {
       padding: max(38px, calc(env(safe-area-inset-top) + 12px)) 16px 12px 16px;
       background: #141414;
@@ -168,49 +132,12 @@
       align-content: start;
       background: #0a0a0a;
     }
-    .empty-msg {
-      grid-column: 1 / -1;
-      text-align: center;
-      color: #777;
-      margin-top: 60px;
-      font-size: 14px;
-    }
-    .gallery-item {
-      background: #1e1e1e;
-      border: 1px solid #333;
-      border-radius: 8px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-    .gallery-item img {
-      width: 100%;
-      aspect-ratio: 4 / 3;
-      object-fit: cover;
-      cursor: pointer;
-    }
-    .gallery-item-info {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 6px 8px;
-      font-size: 12px;
-      color: #ddd;
-    }
-    .btn-del-item {
-      background: #991b1b;
-      color: #fff;
-      border: none;
-      border-radius: 4px;
-      padding: 3px 8px;
-      font-size: 11px;
-      cursor: pointer;
-    }
-    .gallery-footer {
-      padding: 10px 14px;
-      background: #141414;
-      border-top: 1px solid #333;
-    }
+    .empty-msg { grid-column: 1 / -1; text-align: center; color: #777; margin-top: 60px; font-size: 14px; }
+    .gallery-item { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+    .gallery-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; cursor: pointer; }
+    .gallery-item-info { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; font-size: 12px; color: #ddd; }
+    .btn-del-item { background: #991b1b; color: #fff; border: none; border-radius: 4px; padding: 3px 8px; font-size: 11px; cursor: pointer; }
+    .gallery-footer { padding: 10px 14px; background: #141414; border-top: 1px solid #333; }
     .btn-share-full {
       width: 100%;
       background: #fee500;
@@ -222,13 +149,7 @@
       font-weight: 800;
       cursor: pointer;
     }
-    .btn-share-full:disabled {
-      background: #333;
-      color: #777;
-      cursor: not-allowed;
-    }
-
-    /* 하단 고정 탭 바 */
+    .btn-share-full:disabled { background: #333; color: #777; cursor: not-allowed; }
     .tab-bar {
       display: flex;
       background: #111;
@@ -246,35 +167,16 @@
       cursor: pointer;
       border-top: 3px solid transparent;
     }
-    .tab-btn.active {
-      color: #facc15;
-      border-top-color: #facc15;
-      background: #1a1a1a;
-    }
-
-    /* 가로 모드 대응 */
+    .tab-btn.active { color: #facc15; border-top-color: #facc15; background: #1a1a1a; }
     @media (orientation: landscape) {
       #cameraTab.active { flex-direction: row; }
-      .top-bar {
-        width: 170px;
-        height: 100%;
-        padding: 12px;
-        justify-content: center;
-        gap: 14px;
-        border-right: 1px solid #333;
-      }
+      .top-bar { width: 170px; height: 100%; padding: 12px; justify-content: center; gap: 14px; border-right: 1px solid #333; }
       .row { flex-direction: column; align-items: stretch; }
       .counter-control { justify-content: space-between; }
-      .shutter-area {
-        width: 96px;
-        height: 100%;
-        border-top: none;
-        border-left: 1px solid #333;
-      }
+      .shutter-area { width: 96px; height: 100%; border-top: none; border-left: 1px solid #333; }
       .gallery-header { padding: 10px 16px; }
       .gallery-grid { grid-template-columns: repeat(3, 1fr); }
     }
-
     .toast {
       position: absolute;
       top: 16px;
@@ -293,8 +195,6 @@
       white-space: nowrap;
     }
     .toast.show { opacity: 1; }
-
-    /* 크게 보기 확대창 */
     .zoom-overlay {
       position: fixed;
       inset: 0;
@@ -306,25 +206,11 @@
       align-items: center;
     }
     .zoom-overlay.open { display: flex; }
-    .zoom-overlay img {
-      max-width: 100%;
-      max-height: 85dvh;
-      object-fit: contain;
-    }
-    .zoom-close {
-      margin-top: 14px;
-      background: #333;
-      color: #fff;
-      border: 1px solid #666;
-      padding: 8px 24px;
-      border-radius: 20px;
-      font-size: 14px;
-      font-weight: bold;
-    }
+    .zoom-overlay img { max-width: 100%; max-height: 85dvh; object-fit: contain; }
+    .zoom-close { margin-top: 14px; background: #333; color: #fff; border: 1px solid #666; padding: 8px 24px; border-radius: 20px; font-size: 14px; font-weight: bold; }
   </style>
 </head>
 <body>
-  <!-- 탭 1: 카메라 촬영 화면 -->
   <div id="cameraTab" class="tab-view active">
     <div class="top-bar">
       <div class="row">
@@ -339,22 +225,19 @@
         </div>
       </div>
     </div>
-
-    <div class="camera-container">
+    <div class="camera-container" id="cameraContainer" onclick="refocusCamera(event)">
       <video id="video" autoplay playsinline></video>
+      <div class="focus-ring" id="focusRing"></div>
       <div class="preview-tag" id="previewTag">
         <span class="preview-company" id="previewCompany"></span>
         <span class="preview-number" id="previewNumber">1</span>
       </div>
       <div class="toast" id="toast">촬영됨!</div>
     </div>
-
     <div class="shutter-area">
       <button class="shutter-btn" onclick="takePhoto()" aria-label="촬영"></button>
     </div>
   </div>
-
-  <!-- 탭 2: 보관함(사진 확인 및 카톡 전송) 화면 -->
   <div id="galleryTab" class="tab-view">
     <div class="gallery-header">
       <span class="gallery-title" id="galleryTitle">보관함 (0장)</span>
@@ -362,26 +245,18 @@
     </div>
     <div class="gallery-grid" id="galleryGrid"></div>
     <div class="gallery-footer">
-      <button class="btn-share-full" id="shareBtn" onclick="sharePhotos()" disabled>
-        카카오톡으로 일괄 전송하기 (0장)
-      </button>
+      <button class="btn-share-full" id="shareBtn" onclick="sharePhotos()" disabled>카카오톡으로 일괄 전송하기 (0장)</button>
     </div>
   </div>
-
-  <!-- 하단 고정 탭 메뉴 -->
   <div class="tab-bar">
     <button class="tab-btn active" id="tabBtnCamera" onclick="switchTab('camera')">📷 카메라 촬영</button>
     <button class="tab-btn" id="tabBtnGallery" onclick="switchTab('gallery')">🖼️ 보관함 (0장)</button>
   </div>
-
-  <!-- 크게 확대 보기 -->
   <div class="zoom-overlay" id="zoomOverlay" onclick="closeZoom()">
     <img id="zoomImg" src="" alt="확대 사진">
     <button class="zoom-close">터치하여 닫기</button>
   </div>
-
   <canvas id="canvas" style="display:none;"></canvas>
-
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js');
@@ -391,6 +266,7 @@
     let companyName = localStorage.getItem('seq_cam_company') || '';
     let capturedFiles = [];
     let physicalTilt = 0;
+    let currentStream = null;
 
     const numDisplay = document.getElementById('numDisplay');
     const companyInput = document.getElementById('companyInput');
@@ -403,6 +279,7 @@
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
     const toast = document.getElementById('toast');
+    const focusRing = document.getElementById('focusRing');
 
     companyInput.value = companyName;
 
@@ -411,7 +288,11 @@
       document.getElementById('galleryTab').classList.toggle('active', tabName === 'gallery');
       document.getElementById('tabBtnCamera').classList.toggle('active', tabName === 'camera');
       document.getElementById('tabBtnGallery').classList.toggle('active', tabName === 'gallery');
-      if (tabName === 'gallery') renderGallery();
+      if (tabName === 'gallery') {
+        renderGallery();
+      } else {
+        ensureCameraRunning();
+      }
     }
 
     function openDB() {
@@ -452,12 +333,10 @@
     function renderGallery() {
       const grid = document.getElementById('galleryGrid');
       grid.innerHTML = '';
-
       if (capturedFiles.length === 0) {
         grid.innerHTML = '<div class="empty-msg">아직 촬영된 사진이 없습니다.</div>';
         return;
       }
-
       capturedFiles.forEach((file, index) => {
         const url = URL.createObjectURL(file);
         const card = document.createElement('div');
@@ -489,6 +368,7 @@
       updateUI();
       renderGallery();
     }
+
     window.addEventListener('devicemotion', (e) => {
       const g = e.accelerationIncludingGravity;
       if (!g) return;
@@ -502,27 +382,29 @@
 
     function updatePreviewPosition() {
       const isStreamPortrait = video.videoHeight > video.videoWidth;
-      if (isStreamPortrait && physicalTilt === 90) {
-        previewTag.style.right = 'auto';
-        previewTag.style.left = '16px';
-        previewTag.style.bottom = '16px';
-        previewTag.style.top = 'auto';
-        previewTag.style.transform = 'rotate(90deg)';
-      } else if (isStreamPortrait && physicalTilt === -90) {
+      if (isStreamPortrait && physicalTilt === -90) {
         previewTag.style.right = '16px';
         previewTag.style.left = 'auto';
         previewTag.style.bottom = 'auto';
         previewTag.style.top = '16px';
-        previewTag.style.transform = 'rotate(-90deg)';
+        previewTag.style.transformOrigin = 'top right';
+        previewTag.style.transform = 'rotate(90deg) translateX(100%)';
+      } else if (isStreamPortrait && physicalTilt === 90) {
+        previewTag.style.right = 'auto';
+        previewTag.style.left = '16px';
+        previewTag.style.bottom = '16px';
+        previewTag.style.top = 'auto';
+        previewTag.style.transformOrigin = 'bottom left';
+        previewTag.style.transform = 'rotate(-90deg) translateX(-100%)';
       } else {
         previewTag.style.right = '16px';
         previewTag.style.left = 'auto';
         previewTag.style.bottom = '16px';
         previewTag.style.top = 'auto';
+        previewTag.style.transformOrigin = 'center';
         previewTag.style.transform = 'none';
       }
     }
-
     function saveCompany() {
       companyName = companyInput.value.trim();
       localStorage.setItem('seq_cam_company', companyName);
@@ -563,26 +445,77 @@
 
     async function startCamera() {
       try {
+        if (currentStream) {
+          currentStream.getTracks().forEach(t => t.stop());
+        }
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: 'environment' },
             width: { ideal: 2560 },
-            height: { ideal: 1440 }
+            height: { ideal: 1440 },
+            focusMode: { ideal: 'continuous' }
           },
           audio: false
         });
+        currentStream = stream;
         video.srcObject = stream;
+        await video.play();
+
+        const track = stream.getVideoTracks()[0];
+        if (track && track.applyConstraints) {
+          track.applyConstraints({
+            advanced: [{ focusMode: 'continuous' }]
+          }).catch(() => {});
+        }
       } catch (err) {
-        alert('카메라 권한을 허용해 주세요.');
+        console.error(err);
       }
     }
 
+    function refocusCamera(e) {
+      ensureCameraRunning();
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      focusRing.style.left = x + 'px';
+      focusRing.style.top = y + 'px';
+      focusRing.classList.add('active');
+      setTimeout(() => focusRing.classList.remove('active'), 600);
+
+      const track = currentStream ? currentStream.getVideoTracks()[0] : null;
+      if (track && track.applyConstraints) {
+        track.applyConstraints({
+          advanced: [{ focusMode: 'single-shot' }]
+        }).then(() => {
+          setTimeout(() => {
+            track.applyConstraints({
+              advanced: [{ focusMode: 'continuous' }]
+            }).catch(() => {});
+          }, 500);
+        }).catch(() => {});
+      }
+    }
+
+    function ensureCameraRunning() {
+      const track = currentStream ? currentStream.getVideoTracks()[0] : null;
+      if (!track || track.readyState !== 'live' || video.paused || video.ended) {
+        startCamera();
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        setTimeout(ensureCameraRunning, 200);
+      }
+    });
+    window.addEventListener('pageshow', ensureCameraRunning);
+    window.addEventListener('focus', ensureCameraRunning);
+
     function playShutterFeedback() {
-      // 짧은 햅틱 진동 (40ms)
       if (navigator.vibrate) {
         navigator.vibrate(40);
       }
-      // 셔터 사운드 (미디어 음량이 켜져 있을 때 작동)
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = new AudioCtx();
@@ -615,7 +548,10 @@
     }
 
     function takePhoto() {
-      if (!video.videoWidth) return;
+      if (!video.videoWidth) {
+        ensureCameraRunning();
+        return;
+      }
       playShutterFeedback();
 
       let vw = video.videoWidth;
@@ -743,6 +679,3 @@
   </script>
 </body>
 </html>
-
-
-

@@ -383,19 +383,19 @@
     function updatePreviewPosition() {
       const isStreamPortrait = video.videoHeight > video.videoWidth;
       if (isStreamPortrait && physicalTilt === -90) {
-        previewTag.style.right = '16px';
-        previewTag.style.left = 'auto';
-        previewTag.style.bottom = 'auto';
-        previewTag.style.top = '16px';
-        previewTag.style.transformOrigin = 'top right';
-        previewTag.style.transform = 'rotate(90deg) translateX(100%)';
-      } else if (isStreamPortrait && physicalTilt === 90) {
         previewTag.style.right = 'auto';
         previewTag.style.left = '16px';
         previewTag.style.bottom = '16px';
         previewTag.style.top = 'auto';
         previewTag.style.transformOrigin = 'bottom left';
-        previewTag.style.transform = 'rotate(-90deg) translateX(-100%)';
+        previewTag.style.transform = 'rotate(90deg) translateY(100%)';
+      } else if (isStreamPortrait && physicalTilt === 90) {
+        previewTag.style.right = '16px';
+        previewTag.style.left = 'auto';
+        previewTag.style.bottom = 'auto';
+        previewTag.style.top = '16px';
+        previewTag.style.transformOrigin = 'top right';
+        previewTag.style.transform = 'rotate(-90deg) translateY(-100%)';
       } else {
         previewTag.style.right = '16px';
         previewTag.style.left = 'auto';

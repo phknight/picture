@@ -24,38 +24,65 @@
     .top-bar {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding: max(38px, calc(env(safe-area-inset-top) + 12px)) 12px 10px 12px;
+      gap: 7px;
+      padding: max(38px, calc(env(safe-area-inset-top) + 10px)) 10px 8px 10px;
       background: rgba(20, 20, 20, 0.96);
       z-index: 10;
     }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
     .company-input {
       flex: 1;
       background: #222;
       color: #fff;
       border: 1px solid #444;
       border-radius: 6px;
-      padding: 7px 10px;
+      padding: 6px 9px;
       font-size: 13px;
       user-select: text;
       min-width: 0;
     }
     .company-input::placeholder { color: #888; }
-    .counter-control { display: flex; align-items: center; gap: 8px; }
+    .counter-control { display: flex; align-items: center; gap: 5px; }
     .btn-small {
       background: #333;
       color: #fff;
       border: 1px solid #555;
       border-radius: 6px;
-      padding: 6px 12px;
-      font-size: 13px;
+      padding: 6px 10px;
+      font-size: 12px;
       font-weight: bold;
       cursor: pointer;
+      white-space: nowrap;
     }
     .btn-small:active { background: #555; }
-    .btn-reset { background: #991b1b; border-color: #dc2626; font-size: 12px; white-space: nowrap; padding: 7px 10px; }
-    .current-num-display { font-size: 17px; font-weight: 800; color: #facc15; min-width: 54px; text-align: center; }
+    .btn-reset { background: #991b1b; border-color: #dc2626; padding: 6px 8px; }
+    .btn-crop { background: #27272a; border-color: #555; padding: 6px 8px; }
+    .btn-crop.on { background: #16a34a; border-color: #4ade80; color: #fff; }
+    .btn-size { background: #1d4ed8; border-color: #3b82f6; padding: 6px 8px; }
+    .current-num-display { font-size: 16px; font-weight: 800; color: #facc15; min-width: 46px; text-align: center; }
+
+    /* 네모 크기 조절 패널 */
+    .size-panel {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 2px;
+    }
+    .size-panel.open { display: flex; }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #ddd;
+    }
+    .slider-row span { min-width: 58px; font-weight: bold; }
+    .slider-row input[type="range"] { flex: 1; accent-color: #4ade80; }
+
     .camera-container {
       position: relative;
       flex: 1;
@@ -66,6 +93,31 @@
       background: #000;
     }
     video { width: 100%; height: 100%; object-fit: cover; }
+
+    /* 중앙 공시체 크롭 가이드 네모 */
+    .crop-guide {
+      position: absolute;
+      border: 2px dashed rgba(74, 222, 128, 0.92);
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25);
+      pointer-events: none;
+      z-index: 8;
+      transition: width 0.1s ease, height 0.1s ease;
+    }
+    .crop-guide.hidden { display: none; }
+    .crop-guide-label {
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(22, 163, 74, 0.88);
+      color: #fff;
+      font-size: 10px;
+      font-weight: bold;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
     .focus-ring {
       position: absolute;
       width: 64px;
@@ -92,16 +144,18 @@
       pointer-events: none;
       line-height: 1.25;
       transition: all 0.2s ease;
+      z-index: 12;
     }
     .preview-company { font-size: 12px; color: #e5e7eb; font-weight: 600; display: block; }
     .preview-number { font-size: 24px; font-weight: 900; color: #ffffff; display: block; }
     .shutter-area {
-      height: 88px;
+      height: 86px;
       background: rgba(20, 20, 20, 0.96);
       display: flex;
       justify-content: center;
       align-items: center;
       border-top: 1px solid #262626;
+      z-index: 10;
     }
     .shutter-btn {
       width: 64px;
@@ -156,7 +210,18 @@
       z-index: 5;
       cursor: pointer;
     }
-    .gallery-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; cursor: pointer; }
+    .item-size-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(0, 0, 0, 0.7);
+      color: #a3e635;
+      font-size: 10px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+    .gallery-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #000; cursor: pointer; }
     .gallery-item-info { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; font-size: 12px; color: #ddd; }
     .gallery-footer { padding: 10px 12px; background: #141414; border-top: 1px solid #333; display: flex; gap: 8px; }
     .btn-share-full {
@@ -187,6 +252,7 @@
       background: #111;
       border-top: 1px solid #333;
       padding-bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 10;
     }
     .tab-btn {
       flex: 1;
@@ -202,10 +268,10 @@
     .tab-btn.active { color: #facc15; border-top-color: #facc15; background: #1a1a1a; }
     @media (orientation: landscape) {
       #cameraTab.active { flex-direction: row; }
-      .top-bar { width: 170px; height: 100%; padding: 12px; justify-content: center; gap: 14px; border-right: 1px solid #333; }
+      .top-bar { width: 185px; height: 100%; padding: 10px; justify-content: center; gap: 10px; border-right: 1px solid #333; overflow-y: auto; }
       .row { flex-direction: column; align-items: stretch; }
       .counter-control { justify-content: space-between; }
-      .shutter-area { width: 96px; height: 100%; border-top: none; border-left: 1px solid #333; }
+      .shutter-area { width: 92px; height: 100%; border-top: none; border-left: 1px solid #333; }
       .gallery-header { padding: 10px 16px; }
       .gallery-grid { grid-template-columns: repeat(3, 1fr); }
     }
@@ -249,16 +315,33 @@
         <input type="text" id="companyInput" class="company-input" placeholder="회사명 입력" oninput="saveCompany()">
         <button class="btn-small btn-reset" onclick="resetAll()">전체 초기화</button>
       </div>
-      <div class="row" style="justify-content: center;">
+      <div class="row">
         <div class="counter-control">
           <button class="btn-small" onclick="changeNum(-1)">-1</button>
           <div class="current-num-display" id="numDisplay">1번</div>
           <button class="btn-small" onclick="changeNum(1)">+1</button>
         </div>
+        <div style="display:flex; gap:4px;">
+          <button class="btn-small btn-crop on" id="cropToggleBtn" onclick="toggleCropMode()">크롭 ON</button>
+          <button class="btn-small btn-size" id="sizeToggleBtn" onclick="toggleSizePanel()">크기</button>
+        </div>
+      </div>
+      <div class="size-panel" id="sizePanel">
+        <div class="slider-row">
+          <span>가로 폭</span>
+          <input type="range" id="cropWidthSlider" min="15" max="85" oninput="updateCropDimensions()">
+        </div>
+        <div class="slider-row">
+          <span>세로 높이</span>
+          <input type="range" id="cropHeightSlider" min="20" max="85" oninput="updateCropDimensions()">
+        </div>
       </div>
     </div>
     <div class="camera-container" id="cameraContainer" onclick="refocusCamera(event)">
       <video id="video" autoplay playsinline></video>
+      <div class="crop-guide" id="cropGuide">
+        <span class="crop-guide-label">보고서용 절단 영역</span>
+      </div>
       <div class="focus-ring" id="focusRing"></div>
       <div class="preview-tag" id="previewTag">
         <span class="preview-company" id="previewCompany"></span>
@@ -293,6 +376,7 @@
     <button class="zoom-close">터치하여 닫기</button>
   </div>
   <canvas id="canvas" style="display:none;"></canvas>
+  <canvas id="cropCanvas" style="display:none;"></canvas>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js');
@@ -300,6 +384,11 @@
 
     let currentNum = parseInt(localStorage.getItem('seq_cam_num')) || 1;
     let companyName = localStorage.getItem('seq_cam_company') || '';
+    let isCropOn = localStorage.getItem('seq_cam_crop') !== 'false';
+    // 네모 크기 비율 (기울기 상관없이 사진 기준 짧은 폭/긴 높이 비율로 영구 저장)
+    let cropShortRatio = parseInt(localStorage.getItem('seq_cam_crop_short')) || 32;
+    let cropLongRatio = parseInt(localStorage.getItem('seq_cam_crop_long')) || 65;
+
     let capturedFiles = [];
     let selectedIndices = new Set();
     let physicalTilt = 0;
@@ -316,12 +405,59 @@
     const selectAllBtn = document.getElementById('selectAllBtn');
     const tabBtnGallery = document.getElementById('tabBtnGallery');
     const galleryTitle = document.getElementById('galleryTitle');
+    const cropToggleBtn = document.getElementById('cropToggleBtn');
+    const sizePanel = document.getElementById('sizePanel');
+    const cropWidthSlider = document.getElementById('cropWidthSlider');
+    const cropHeightSlider = document.getElementById('cropHeightSlider');
+    const cropGuide = document.getElementById('cropGuide');
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
+    const cropCanvas = document.getElementById('cropCanvas');
     const toast = document.getElementById('toast');
     const focusRing = document.getElementById('focusRing');
 
     companyInput.value = companyName;
+    cropWidthSlider.value = cropShortRatio;
+    cropHeightSlider.value = cropLongRatio;
+    updateCropUI();
+    applyCropGuideStyle();
+
+    function toggleCropMode() {
+      isCropOn = !isCropOn;
+      localStorage.setItem('seq_cam_crop', isCropOn);
+      updateCropUI();
+    }
+
+    function toggleSizePanel() {
+      sizePanel.classList.toggle('open');
+    }
+
+    function updateCropDimensions() {
+      cropShortRatio = parseInt(cropWidthSlider.value);
+      cropLongRatio = parseInt(cropHeightSlider.value);
+      localStorage.setItem('seq_cam_crop_short', cropShortRatio);
+      localStorage.setItem('seq_cam_crop_long', cropLongRatio);
+      applyCropGuideStyle();
+    }
+
+    function applyCropGuideStyle() {
+      const isStreamPortrait = video.videoHeight > video.videoWidth;
+      const isRotatedLandscape = isStreamPortrait && (physicalTilt !== 0);
+      if (isRotatedLandscape) {
+        cropGuide.style.width = cropLongRatio + '%';
+        cropGuide.style.height = cropShortRatio + '%';
+      } else {
+        cropGuide.style.width = cropShortRatio + '%';
+        cropGuide.style.height = cropLongRatio + '%';
+      }
+    }
+
+    function updateCropUI() {
+      cropToggleBtn.textContent = isCropOn ? '크롭 ON' : '크롭 OFF';
+      cropToggleBtn.classList.toggle('on', isCropOn);
+      cropGuide.classList.toggle('hidden', !isCropOn);
+      if (!isCropOn) sizePanel.classList.remove('open');
+    }
 
     function switchTab(tabName) {
       document.getElementById('cameraTab').classList.toggle('active', tabName === 'camera');
@@ -388,10 +524,12 @@
       capturedFiles.forEach((file, index) => {
         const url = URL.createObjectURL(file);
         const isChecked = selectedIndices.has(index);
+        const kbSize = Math.round(file.size / 1024);
         const card = document.createElement('div');
         card.className = 'gallery-item' + (isChecked ? ' selected' : '');
         card.innerHTML = `
           <input type="checkbox" class="item-checkbox" ${isChecked ? 'checked' : ''} onchange="toggleItemSelect(${index})">
+          <span class="item-size-badge">${kbSize}KB</span>
           <img src="${url}" onclick="openZoom('${url}')">
           <div class="gallery-item-info" onclick="toggleItemSelect(${index})" style="cursor:pointer;">
             <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${file.name}</span>
@@ -488,6 +626,7 @@
         previewTag.style.transformOrigin = 'center';
         previewTag.style.transform = 'none';
       }
+      applyCropGuideStyle();
     }
     function saveCompany() {
       companyName = companyInput.value.trim();
@@ -535,8 +674,8 @@
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: 'environment' },
-            width: { ideal: 2560 },
-            height: { ideal: 1440 },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
             focusMode: { ideal: 'continuous' }
           },
           audio: false
@@ -631,7 +770,36 @@
       } catch (e) {}
     }
 
-    function takePhoto() {
+    async function compressToTargetKB(sourceCanvas, maxKB = 300) {
+      const maxDim = 1280;
+      let w = sourceCanvas.width;
+      let h = sourceCanvas.height;
+
+      if (w > maxDim || h > maxDim) {
+        if (w > h) {
+          h = Math.round(h * (maxDim / w));
+          w = maxDim;
+        } else {
+          w = Math.round(w * (maxDim / h));
+          h = maxDim;
+        }
+      }
+
+      const workCanvas = document.createElement('canvas');
+      workCanvas.width = w;
+      workCanvas.height = h;
+      workCanvas.getContext('2d').drawImage(sourceCanvas, 0, 0, w, h);
+
+      let quality = 0.85;
+      let blob = await new Promise(res => workCanvas.toBlob(res, 'image/jpeg', quality));
+
+      while (blob && blob.size > maxKB * 1024 && quality > 0.35) {
+        quality -= 0.08;
+        blob = await new Promise(res => workCanvas.toBlob(res, 'image/jpeg', quality));
+      }
+      return blob;
+    }
+    async function takePhoto() {
       if (!video.videoWidth) {
         ensureCameraRunning();
         return;
@@ -662,6 +830,23 @@
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       }
       ctx.restore();
+
+      const paddedNum = String(currentNum).padStart(3, '0');
+      const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
+
+      let cropBlob = null;
+      if (isCropOn) {
+        const cropW = Math.round(canvas.width * (cropShortRatio / 100));
+        const cropH = Math.round(canvas.height * (cropLongRatio / 100));
+        const cropX = Math.round((canvas.width - cropW) / 2);
+        const cropY = Math.round((canvas.height - cropH) / 2);
+
+        cropCanvas.width = cropW;
+        cropCanvas.height = cropH;
+        const cCtx = cropCanvas.getContext('2d');
+        cCtx.drawImage(canvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+        cropBlob = await compressToTargetKB(cropCanvas, 300);
+      }
 
       const baseHeight = Math.min(canvas.width, canvas.height);
       const numText = String(currentNum);
@@ -714,19 +899,21 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillText(numText, textRightX, currentY);
 
-      const paddedNum = String(currentNum).padStart(3, '0');
-      const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
-      const fileName = `${paddedNum}${safeCompany}.jpg`;
+      const fullBlob = await compressToTargetKB(canvas, 300);
+      const fullFile = new File([fullBlob], `${paddedNum}${safeCompany}.jpg`, { type: 'image/jpeg' });
+      capturedFiles.push(fullFile);
+      selectedIndices.add(capturedFiles.length - 1);
 
-      canvas.toBlob(async (blob) => {
-        const file = new File([blob], fileName, { type: 'image/jpeg' });
-        capturedFiles.push(file);
+      if (cropBlob) {
+        const cropFile = new File([cropBlob], `${paddedNum}_crop.jpg`, { type: 'image/jpeg' });
+        capturedFiles.push(cropFile);
         selectedIndices.add(capturedFiles.length - 1);
-        await syncAllPhotosToDB();
-        showToast(`${currentNum}번 촬영 완료 (보관함 ${capturedFiles.length}장)`);
-        currentNum++;
-        updateUI();
-      }, 'image/jpeg', 0.92);
+      }
+
+      await syncAllPhotosToDB();
+      showToast(cropBlob ? `${currentNum}번 + 보고서용 2장 저장됨 (300KB↓)` : `${currentNum}번 저장 완료 (300KB↓)`);
+      currentNum++;
+      updateUI();
     }
 
     function getSelectedFiles() {
@@ -767,7 +954,7 @@
           renderGallery();
         }
       } catch (err) {
-        alert('한 번에 너무 많은 장수(10장 이상)를 선택했거나 브라우저 공유가 차단되었습니다. 8~10장씩 나누어 체크해 보내시거나 왼쪽 [선택 갤러리저장]을 이용해 주세요!');
+        alert('브라우저 공유 제한에 걸렸습니다. 10장 이하씩 체크해서 보내시거나 왼쪽 [선택 갤러리저장]을 이용해 주세요!');
       }
     }
 
@@ -782,7 +969,6 @@
   </script>
 </body>
 </html>
-
 
 
 

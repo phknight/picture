@@ -48,8 +48,8 @@
       color: #fff;
       border: 1px solid #555;
       border-radius: 6px;
-      padding: 6px 14px;
-      font-size: 14px;
+      padding: 6px 12px;
+      font-size: 13px;
       font-weight: bold;
       cursor: pointer;
     }
@@ -114,14 +114,16 @@
     }
     .shutter-btn:active { transform: scale(0.9); background: #ddd; }
     .gallery-header {
-      padding: max(38px, calc(env(safe-area-inset-top) + 12px)) 16px 12px 16px;
+      padding: max(38px, calc(env(safe-area-inset-top) + 12px)) 12px 10px 12px;
       background: #141414;
       border-bottom: 1px solid #333;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
     }
-    .gallery-title { font-size: 16px; font-weight: 800; }
+    .gallery-title { font-size: 15px; font-weight: 800; white-space: nowrap; }
+    .gallery-actions { display: flex; gap: 6px; align-items: center; }
     .gallery-grid {
       flex: 1;
       overflow-y: auto;
@@ -133,23 +135,53 @@
       background: #0a0a0a;
     }
     .empty-msg { grid-column: 1 / -1; text-align: center; color: #777; margin-top: 60px; font-size: 14px; }
-    .gallery-item { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+    .gallery-item {
+      position: relative;
+      background: #1e1e1e;
+      border: 2px solid #333;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.15s;
+    }
+    .gallery-item.selected { border-color: #facc15; }
+    .item-checkbox {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      width: 24px;
+      height: 24px;
+      accent-color: #facc15;
+      z-index: 5;
+      cursor: pointer;
+    }
     .gallery-item img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; cursor: pointer; }
     .gallery-item-info { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; font-size: 12px; color: #ddd; }
-    .btn-del-item { background: #991b1b; color: #fff; border: none; border-radius: 4px; padding: 3px 8px; font-size: 11px; cursor: pointer; }
-    .gallery-footer { padding: 10px 14px; background: #141414; border-top: 1px solid #333; }
+    .gallery-footer { padding: 10px 12px; background: #141414; border-top: 1px solid #333; display: flex; gap: 8px; }
     .btn-share-full {
-      width: 100%;
+      flex: 1.4;
       background: #fee500;
       color: #191919;
       border: none;
       border-radius: 10px;
-      padding: 13px;
-      font-size: 15px;
+      padding: 12px 8px;
+      font-size: 14px;
       font-weight: 800;
       cursor: pointer;
     }
-    .btn-share-full:disabled { background: #333; color: #777; cursor: not-allowed; }
+    .btn-download-full {
+      flex: 1;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 8px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-share-full:disabled, .btn-download-full:disabled, .btn-reset:disabled { background: #333; border-color: #444; color: #777; cursor: not-allowed; }
     .tab-bar {
       display: flex;
       background: #111;
@@ -241,11 +273,15 @@
   <div id="galleryTab" class="tab-view">
     <div class="gallery-header">
       <span class="gallery-title" id="galleryTitle">보관함 (0장)</span>
-      <button class="btn-small btn-reset" onclick="resetAll()">전체 초기화</button>
+      <div class="gallery-actions">
+        <button class="btn-small" id="selectAllBtn" onclick="toggleSelectAll()">전체선택</button>
+        <button class="btn-small btn-reset" id="deleteSelectedBtn" onclick="deleteSelectedPhotos()" disabled>선택삭제</button>
+      </div>
     </div>
     <div class="gallery-grid" id="galleryGrid"></div>
     <div class="gallery-footer">
-      <button class="btn-share-full" id="shareBtn" onclick="sharePhotos()" disabled>카카오톡으로 일괄 전송하기 (0장)</button>
+      <button class="btn-download-full" id="downloadBtn" onclick="downloadSelectedPhotos()" disabled>선택 갤러리저장</button>
+      <button class="btn-share-full" id="shareBtn" onclick="shareSelectedPhotos()" disabled>선택 카톡전송 (0장)</button>
     </div>
   </div>
   <div class="tab-bar">
@@ -265,6 +301,7 @@
     let currentNum = parseInt(localStorage.getItem('seq_cam_num')) || 1;
     let companyName = localStorage.getItem('seq_cam_company') || '';
     let capturedFiles = [];
+    let selectedIndices = new Set();
     let physicalTilt = 0;
     let currentStream = null;
 
@@ -274,6 +311,9 @@
     const previewCompany = document.getElementById('previewCompany');
     const previewNumber = document.getElementById('previewNumber');
     const shareBtn = document.getElementById('shareBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
+    const selectAllBtn = document.getElementById('selectAllBtn');
     const tabBtnGallery = document.getElementById('tabBtnGallery');
     const galleryTitle = document.getElementById('galleryTitle');
     const video = document.getElementById('video');
@@ -289,10 +329,16 @@
       document.getElementById('tabBtnCamera').classList.toggle('active', tabName === 'camera');
       document.getElementById('tabBtnGallery').classList.toggle('active', tabName === 'gallery');
       if (tabName === 'gallery') {
+        selectAllDefault();
         renderGallery();
       } else {
         ensureCameraRunning();
       }
+    }
+
+    function selectAllDefault() {
+      selectedIndices.clear();
+      capturedFiles.forEach((_, idx) => selectedIndices.add(idx));
     }
 
     function openDB() {
@@ -314,6 +360,7 @@
         const req = store.getAll();
         req.onsuccess = () => {
           capturedFiles = req.result.map(item => new File([item.blob], item.name, { type: 'image/jpeg' }));
+          selectAllDefault();
           updateUI();
           resolve();
         };
@@ -335,21 +382,53 @@
       grid.innerHTML = '';
       if (capturedFiles.length === 0) {
         grid.innerHTML = '<div class="empty-msg">아직 촬영된 사진이 없습니다.</div>';
+        updateSelectionButtons();
         return;
       }
       capturedFiles.forEach((file, index) => {
         const url = URL.createObjectURL(file);
+        const isChecked = selectedIndices.has(index);
         const card = document.createElement('div');
-        card.className = 'gallery-item';
+        card.className = 'gallery-item' + (isChecked ? ' selected' : '');
         card.innerHTML = `
+          <input type="checkbox" class="item-checkbox" ${isChecked ? 'checked' : ''} onchange="toggleItemSelect(${index})">
           <img src="${url}" onclick="openZoom('${url}')">
-          <div class="gallery-item-info">
+          <div class="gallery-item-info" onclick="toggleItemSelect(${index})" style="cursor:pointer;">
             <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${file.name}</span>
-            <button class="btn-del-item" onclick="deletePhotoAt(${index})">삭제</button>
           </div>
         `;
         grid.appendChild(card);
       });
+      updateSelectionButtons();
+    }
+
+    function toggleItemSelect(index) {
+      if (selectedIndices.has(index)) {
+        selectedIndices.delete(index);
+      } else {
+        selectedIndices.add(index);
+      }
+      renderGallery();
+    }
+
+    function toggleSelectAll() {
+      if (selectedIndices.size === capturedFiles.length) {
+        selectedIndices.clear();
+      } else {
+        selectAllDefault();
+      }
+      renderGallery();
+    }
+
+    function updateSelectionButtons() {
+      const selCount = selectedIndices.size;
+      const total = capturedFiles.length;
+      selectAllBtn.textContent = (total > 0 && selCount === total) ? '전체해제' : '전체선택';
+      deleteSelectedBtn.disabled = selCount === 0;
+      deleteSelectedBtn.textContent = selCount > 0 ? `선택삭제 (${selCount})` : '선택삭제';
+      downloadBtn.disabled = selCount === 0;
+      shareBtn.disabled = selCount === 0;
+      shareBtn.textContent = `선택 카톡전송 (${selCount}장)`;
     }
 
     function openZoom(url) {
@@ -361,12 +440,17 @@
       document.getElementById('zoomOverlay').classList.remove('open');
     }
 
-    async function deletePhotoAt(index) {
-      if (!confirm('이 사진을 삭제할까요?')) return;
-      capturedFiles.splice(index, 1);
+    async function deleteSelectedPhotos() {
+      const selCount = selectedIndices.size;
+      if (selCount === 0) return;
+      if (!confirm(`체크된 사진 ${selCount}장을 삭제할까요?`)) return;
+
+      capturedFiles = capturedFiles.filter((_, idx) => !selectedIndices.has(idx));
+      selectAllDefault();
       await syncAllPhotosToDB();
       updateUI();
       renderGallery();
+      showToast(`${selCount}장 삭제 완료`);
     }
 
     window.addEventListener('devicemotion', (e) => {
@@ -421,8 +505,7 @@
       const count = capturedFiles.length;
       tabBtnGallery.textContent = `🖼️ 보관함 (${count}장)`;
       galleryTitle.textContent = `보관함 (${count}장)`;
-      shareBtn.textContent = `카카오톡으로 일괄 전송하기 (${count}장)`;
-      shareBtn.disabled = count === 0;
+      updateSelectionButtons();
     }
 
     function changeNum(delta) {
@@ -433,8 +516,9 @@
     }
 
     async function resetAll() {
-      if (confirm('모아둔 사진을 비우고 1번으로 초기화할까요?')) {
+      if (confirm('모아둔 사진을 모두 비우고 1번으로 초기화할까요?')) {
         capturedFiles = [];
+        selectedIndices.clear();
         await syncAllPhotosToDB();
         currentNum = 1;
         updateUI();
@@ -637,6 +721,7 @@
       canvas.toBlob(async (blob) => {
         const file = new File([blob], fileName, { type: 'image/jpeg' });
         capturedFiles.push(file);
+        selectedIndices.add(capturedFiles.length - 1);
         await syncAllPhotosToDB();
         showToast(`${currentNum}번 촬영 완료 (보관함 ${capturedFiles.length}장)`);
         currentNum++;
@@ -644,27 +729,45 @@
       }, 'image/jpeg', 0.92);
     }
 
-    async function sharePhotos() {
-      if (capturedFiles.length === 0) return;
+    function getSelectedFiles() {
+      return capturedFiles.filter((_, idx) => selectedIndices.has(idx));
+    }
 
-      if (navigator.canShare && navigator.canShare({ files: capturedFiles })) {
-        try {
-          await navigator.share({
-            files: capturedFiles,
-            title: '현장 촬영 사진'
-          });
-          if (confirm('전송이 완료되었나요? 보관함을 비우고 1번으로 초기화할까요?')) {
-            capturedFiles = [];
-            await syncAllPhotosToDB();
-            currentNum = 1;
-            updateUI();
-            renderGallery();
-            switchTab('camera');
-          }
-        } catch (err) {
+    function downloadSelectedPhotos() {
+      const files = getSelectedFiles();
+      if (files.length === 0) return;
+      files.forEach((file, i) => {
+        setTimeout(() => {
+          const url = URL.createObjectURL(file);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = file.name;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }, i * 350);
+      });
+      alert(`선택한 ${files.length}장을 스마트폰 갤러리(Download 폴더)로 저장합니다.`);
+    }
+
+    async function shareSelectedPhotos() {
+      const files = getSelectedFiles();
+      if (files.length === 0) return;
+
+      try {
+        await navigator.share({
+          files: files,
+          title: '현장 촬영 사진'
+        });
+        if (confirm(`선택한 ${files.length}장 전송이 완료되었나요? 전송한 사진들을 보관함에서 지울까요?`)) {
+          capturedFiles = capturedFiles.filter((_, idx) => !selectedIndices.has(idx));
+          selectAllDefault();
+          await syncAllPhotosToDB();
+          if (capturedFiles.length === 0) currentNum = 1;
+          updateUI();
+          renderGallery();
         }
-      } else {
-        alert('현재 브라우저에서는 다중 파일 공유를 지원하지 않습니다. 크롬 또는 삼성 인터넷 앱에서 열어주세요.');
+      } catch (err) {
+        alert('한 번에 너무 많은 장수(10장 이상)를 선택했거나 브라우저 공유가 차단되었습니다. 8~10장씩 나누어 체크해 보내시거나 왼쪽 [선택 갤러리저장]을 이용해 주세요!');
       }
     }
 
@@ -679,3 +782,7 @@
   </script>
 </body>
 </html>
+
+
+
+

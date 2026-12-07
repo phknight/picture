@@ -61,7 +61,6 @@
     .btn-size { background: #1d4ed8; border-color: #3b82f6; padding: 6px 8px; }
     .current-num-display { font-size: 16px; font-weight: 800; color: #facc15; min-width: 46px; text-align: center; }
 
-    /* 네모 크기 조절 패널 */
     .size-panel {
       display: none;
       flex-direction: column;
@@ -94,7 +93,6 @@
     }
     video { width: 100%; height: 100%; object-fit: cover; }
 
-    /* 중앙 공시체 크롭 가이드 네모 */
     .crop-guide {
       position: absolute;
       border: 2px dashed rgba(74, 222, 128, 0.92);
@@ -116,6 +114,7 @@
       padding: 2px 6px;
       border-radius: 4px;
       white-space: nowrap;
+      transition: all 0.2s ease;
     }
 
     .focus-ring {
@@ -340,7 +339,7 @@
     <div class="camera-container" id="cameraContainer" onclick="refocusCamera(event)">
       <video id="video" autoplay playsinline></video>
       <div class="crop-guide" id="cropGuide">
-        <span class="crop-guide-label">보고서용 절단 영역</span>
+        <span class="crop-guide-label" id="cropGuideLabel">보고서용 절단 영역</span>
       </div>
       <div class="focus-ring" id="focusRing"></div>
       <div class="preview-tag" id="previewTag">
@@ -385,7 +384,6 @@
     let currentNum = parseInt(localStorage.getItem('seq_cam_num')) || 1;
     let companyName = localStorage.getItem('seq_cam_company') || '';
     let isCropOn = localStorage.getItem('seq_cam_crop') !== 'false';
-    // 네모 크기 비율 (기울기 상관없이 사진 기준 짧은 폭/긴 높이 비율로 영구 저장)
     let cropShortRatio = parseInt(localStorage.getItem('seq_cam_crop_short')) || 32;
     let cropLongRatio = parseInt(localStorage.getItem('seq_cam_crop_long')) || 65;
 
@@ -410,6 +408,7 @@
     const cropWidthSlider = document.getElementById('cropWidthSlider');
     const cropHeightSlider = document.getElementById('cropHeightSlider');
     const cropGuide = document.getElementById('cropGuide');
+    const cropGuideLabel = document.getElementById('cropGuideLabel');
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
     const cropCanvas = document.getElementById('cropCanvas');
@@ -442,13 +441,30 @@
 
     function applyCropGuideStyle() {
       const isStreamPortrait = video.videoHeight > video.videoWidth;
-      const isRotatedLandscape = isStreamPortrait && (physicalTilt !== 0);
-      if (isRotatedLandscape) {
+      if (isStreamPortrait && physicalTilt === -90) {
         cropGuide.style.width = cropLongRatio + '%';
         cropGuide.style.height = cropShortRatio + '%';
+        cropGuideLabel.style.top = '50%';
+        cropGuideLabel.style.bottom = 'auto';
+        cropGuideLabel.style.left = 'auto';
+        cropGuideLabel.style.right = '-14px';
+        cropGuideLabel.style.transform = 'translate(50%, -50%) rotate(90deg)';
+      } else if (isStreamPortrait && physicalTilt === 90) {
+        cropGuide.style.width = cropLongRatio + '%';
+        cropGuide.style.height = cropShortRatio + '%';
+        cropGuideLabel.style.top = '50%';
+        cropGuideLabel.style.bottom = 'auto';
+        cropGuideLabel.style.left = '-14px';
+        cropGuideLabel.style.right = 'auto';
+        cropGuideLabel.style.transform = 'translate(-50%, -50%) rotate(-90deg)';
       } else {
         cropGuide.style.width = cropShortRatio + '%';
         cropGuide.style.height = cropLongRatio + '%';
+        cropGuideLabel.style.top = '-20px';
+        cropGuideLabel.style.bottom = 'auto';
+        cropGuideLabel.style.left = '50%';
+        cropGuideLabel.style.right = 'auto';
+        cropGuideLabel.style.transform = 'translateX(-50%) rotate(0deg)';
       }
     }
 
@@ -476,7 +492,6 @@
       selectedIndices.clear();
       capturedFiles.forEach((_, idx) => selectedIndices.add(idx));
     }
-
     function openDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open('SeqCamDB', 1);
@@ -969,6 +984,3 @@
   </script>
 </body>
 </html>
-
-
-

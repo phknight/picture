@@ -48,7 +48,7 @@
       color: #fff;
       border: 1px solid #555;
       border-radius: 6px;
-      padding: 6px 10px;
+      padding: 6px 9px;
       font-size: 12px;
       font-weight: bold;
       cursor: pointer;
@@ -59,6 +59,7 @@
     .btn-crop { background: #27272a; border-color: #555; padding: 6px 8px; }
     .btn-crop.on { background: #16a34a; border-color: #4ade80; color: #fff; }
     .btn-size { background: #1d4ed8; border-color: #3b82f6; padding: 6px 8px; }
+    .btn-ten { background: #b45309; border-color: #f59e0b; padding: 6px 8px; }
     .current-num-display { font-size: 16px; font-weight: 800; color: #facc15; min-width: 46px; text-align: center; }
     .size-panel {
       display: none;
@@ -156,16 +157,16 @@
     }
     .shutter-btn:active { transform: scale(0.9); background: #ddd; }
     .gallery-header {
-      padding: max(38px, calc(env(safe-area-inset-top) + 10px)) 12px 8px 12px;
+      padding: max(38px, calc(env(safe-area-inset-top) + 10px)) 10px 8px 10px;
       background: #141414;
       border-bottom: 1px solid #262626;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
     }
-    .gallery-title { font-size: 15px; font-weight: 800; white-space: nowrap; }
-    .gallery-actions { display: flex; gap: 6px; align-items: center; }
+    .gallery-title { font-size: 14px; font-weight: 800; white-space: nowrap; }
+    .gallery-actions { display: flex; gap: 4px; align-items: center; }
     .sub-tab-bar {
       display: flex;
       background: #18181b;
@@ -366,6 +367,7 @@
     <div class="gallery-header">
       <span class="gallery-title" id="galleryTitle">보관함 (0장)</span>
       <div class="gallery-actions">
+        <button class="btn-small btn-ten" onclick="selectFirstTen()">앞 10장</button>
         <button class="btn-small" id="selectAllBtn" onclick="toggleSelectAll()">전체선택</button>
         <button class="btn-small btn-reset" id="deleteSelectedBtn" onclick="deleteSelectedPhotos()" disabled>선택삭제</button>
       </div>
@@ -498,8 +500,7 @@
       document.getElementById('tabBtnCamera').classList.toggle('active', tabName === 'camera');
       document.getElementById('tabBtnGallery').classList.toggle('active', tabName === 'gallery');
       if (tabName === 'gallery') {
-        selectAllInSubTab();
-        renderGallery();
+        selectFirstTen();
       } else {
         ensureCameraRunning();
       }
@@ -509,8 +510,7 @@
       currentSubTab = subTab;
       subTabFull.classList.toggle('active', subTab === 'full');
       subTabCrop.classList.toggle('active', subTab === 'crop');
-      selectAllInSubTab();
-      renderGallery();
+      selectFirstTen();
     }
 
     function isCropFile(file) {
@@ -526,6 +526,14 @@
         }
       });
       return entries;
+    }
+
+    // 현재 탭에서 맨 앞부터 최대 10장까지 자동 선택 (8장이면 8장 전체 선택)
+    function selectFirstTen() {
+      selectedIndices.clear();
+      const entries = getSubTabEntries();
+      entries.slice(0, 10).forEach(item => selectedIndices.add(item.idx));
+      renderGallery();
     }
 
     function selectAllInSubTab() {
@@ -552,7 +560,7 @@
         const req = store.getAll();
         req.onsuccess = () => {
           capturedFiles = req.result.map(item => new File([item.blob], item.name, { type: 'image/jpeg' }));
-          selectAllInSubTab();
+          selectFirstTen();
           updateUI();
           resolve();
         };
@@ -644,10 +652,9 @@
       if (!confirm(`체크된 사진 ${toDelete.size}장을 삭제할까요?`)) return;
 
       capturedFiles = capturedFiles.filter((_, idx) => !toDelete.has(idx));
-      selectAllInSubTab();
+      selectFirstTen();
       await syncAllPhotosToDB();
       updateUI();
-      renderGallery();
       showToast(`${toDelete.size}장 삭제 완료`);
     }
 
@@ -880,7 +887,6 @@
       const paddedNum = String(currentNum).padStart(3, '0');
       const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
 
-      // 1. 눈으로 본 초록색 점선 네모와 1:1로 정확히 일치하는 영역 자르기 (object-fit: cover 보정)
       let cropBlob = null;
       if (isCropOn) {
         const contW = cameraContainer.clientWidth || window.innerWidth;
@@ -912,7 +918,6 @@
         cropBlob = await fitToExact300KB(cropCanvas, true);
       }
 
-      // 2. 전체 원본 사진에 우측 하단 태그 그리기
       const baseHeight = Math.min(canvas.width, canvas.height);
       const numText = String(currentNum);
       const numFontSize = Math.round(baseHeight * 0.045);
@@ -973,7 +978,7 @@
         capturedFiles.push(cropFile);
       }
 
-      selectAllInSubTab();
+      selectFirstTen();
       await syncAllPhotosToDB();
       const fullKB = Math.round(fullBlob.size / 1024);
       showToast(cropBlob ? `${currentNum}번 원본(${fullKB}KB) + 절단 저장됨` : `${currentNum}번 촬영 완료 (${fullKB}KB)`);
@@ -1015,14 +1020,13 @@
         if (confirm(`선택한 ${files.length}장 전송이 완료되었나요? 전송한 사진들만 보관함에서 지울까요?`)) {
           const sentSet = new Set(files);
           capturedFiles = capturedFiles.filter(f => !sentSet.has(f));
-          selectAllInSubTab();
+          selectFirstTen();
           await syncAllPhotosToDB();
           if (capturedFiles.length === 0) currentNum = 1;
           updateUI();
-          renderGallery();
         }
       } catch (err) {
-        alert('한 번에 너무 많은 장수(10장 초과)를 선택했거나 공유가 취소되었습니다. 10장 이하씩 체크해 보내시거나 왼쪽 [선택 갤러리저장]을 이용해 주세요!');
+        alert('한 번에 너무 많은 장수(10장 초과)를 선택했거나 공유가 취소되었습니다. [앞 10장] 버튼을 눌러 10장씩 순서대로 보내주세요!');
       }
     }
 
@@ -1037,9 +1041,3 @@
   </script>
 </body>
 </html>
-
-
-
-
-
-

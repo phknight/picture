@@ -56,6 +56,7 @@
     }
     .btn-small:active { background: #555; }
     .btn-reset { background: #991b1b; border-color: #dc2626; padding: 6px 8px; }
+    .btn-undo { background: #7c2d12; border-color: #ea580c; padding: 6px 8px; }
     .btn-crop { background: #27272a; border-color: #555; padding: 6px 8px; }
     .btn-crop.on { background: #16a34a; border-color: #4ade80; color: #fff; }
     .btn-size { background: #1d4ed8; border-color: #3b82f6; padding: 6px 8px; }
@@ -256,7 +257,7 @@
       font-weight: 800;
       cursor: pointer;
     }
-    .btn-share-full:disabled, .btn-download-full:disabled, .btn-reset:disabled { background: #333; border-color: #444; color: #777; cursor: not-allowed; }
+    .btn-share-full:disabled, .btn-download-full:disabled, .btn-reset:disabled, .btn-undo:disabled { background: #333; border-color: #444; color: #777; cursor: not-allowed; }
     .tab-bar {
       display: flex;
       background: #111;
@@ -323,7 +324,8 @@
     <div class="top-bar">
       <div class="row">
         <input type="text" id="companyInput" class="company-input" placeholder="회사명 입력" oninput="saveCompany()">
-        <button class="btn-small btn-reset" onclick="resetAll()">전체 초기화</button>
+        <button class="btn-small btn-undo" id="undoBtn" onclick="undoLastShot()" disabled>직전삭제</button>
+        <button class="btn-small btn-reset" onclick="resetAll()">초기화</button>
       </div>
       <div class="row">
         <div class="counter-control">
@@ -369,7 +371,7 @@
       <div class="gallery-actions">
         <button class="btn-small btn-ten" onclick="selectFirstTen()">앞 10장</button>
         <button class="btn-small" id="selectAllBtn" onclick="toggleSelectAll()">전체선택</button>
-        <button class="btn-small btn-reset" id="deleteSelectedBtn" onclick="deleteSelectedPhotos()" disabled>선택삭제</button>
+        <button class="btn-small btn-reset" id="deleteSelectedBtn" onclick="deleteSelectedPhotos()" disabled>세트삭제</button>
       </div>
     </div>
     <div class="sub-tab-bar">
@@ -418,6 +420,7 @@
     const downloadBtn = document.getElementById('downloadBtn');
     const deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
     const selectAllBtn = document.getElementById('selectAllBtn');
+    const undoBtn = document.getElementById('undoBtn');
     const tabBtnGallery = document.getElementById('tabBtnGallery');
     const galleryTitle = document.getElementById('galleryTitle');
     const subTabFull = document.getElementById('subTabFull');
@@ -517,6 +520,12 @@
       return file.name.includes('_crop.');
     }
 
+    // 파일명에서 앞의 순번 접두어(예: "003") 추출하여 짝꿍 판별
+    function getSeqPrefix(fileName) {
+      const m = fileName.match(/^(\d+)/);
+      return m ? m[1] : fileName;
+    }
+
     function getSubTabEntries() {
       const entries = [];
       capturedFiles.forEach((file, idx) => {
@@ -528,7 +537,6 @@
       return entries;
     }
 
-    // 현재 탭에서 맨 앞부터 최대 10장까지 자동 선택 (8장이면 8장 전체 선택)
     function selectFirstTen() {
       selectedIndices.clear();
       const entries = getSubTabEntries();
@@ -630,7 +638,7 @@
       const selCount = entries.filter(item => selectedIndices.has(item.idx)).length;
       selectAllBtn.textContent = (entries.length > 0 && selCount === entries.length) ? '전체해제' : '전체선택';
       deleteSelectedBtn.disabled = selCount === 0;
-      deleteSelectedBtn.textContent = selCount > 0 ? `선택삭제 (${selCount})` : '선택삭제';
+      deleteSelectedBtn.textContent = selCount > 0 ? `세트삭제 (${selCount})` : '세트삭제';
       downloadBtn.disabled = selCount === 0;
       shareBtn.disabled = selCount === 0;
       shareBtn.textContent = `선택 카톡전송 (${selCount}장)`;
@@ -645,17 +653,20 @@
       document.getElementById('zoomOverlay').classList.remove('open');
     }
 
+    // 체크된 번호의 원본 + 절단 사진 세트를 한꺼번에 동시 삭제
     async function deleteSelectedPhotos() {
       const entries = getSubTabEntries();
-      const toDelete = new Set(entries.filter(item => selectedIndices.has(item.idx)).map(item => item.idx));
-      if (toDelete.size === 0) return;
-      if (!confirm(`체크된 사진 ${toDelete.size}장을 삭제할까요?`)) return;
+      const selectedEntries = entries.filter(item => selectedIndices.has(item.idx));
+      if (selectedEntries.length === 0) return;
 
-      capturedFiles = capturedFiles.filter((_, idx) => !toDelete.has(idx));
+      const prefixesToDelete = new Set(selectedEntries.map(item => getSeqPrefix(item.file.name)));
+      if (!confirm(`선택한 ${prefixesToDelete.size}개 번호의 원본+절단 세트를 모두 삭제할까요?`)) return;
+
+      capturedFiles = capturedFiles.filter(file => !prefixesToDelete.has(getSeqPrefix(file.name)));
       selectFirstTen();
       await syncAllPhotosToDB();
       updateUI();
-      showToast(`${toDelete.size}장 삭제 완료`);
+      showToast(`${prefixesToDelete.size}개 세트(원본+절단) 삭제됨`);
     }
 
     window.addEventListener('devicemotion', (e) => {
@@ -714,6 +725,7 @@
       galleryTitle.textContent = `보관함 (총 ${capturedFiles.length}장)`;
       subTabFull.textContent = `전체 원본 (${fullCount}장)`;
       subTabCrop.textContent = `보고서용 절단 (${cropCount}장)`;
+      undoBtn.disabled = capturedFiles.length === 0;
       updateSelectionButtons();
     }
 
@@ -722,6 +734,25 @@
         currentNum += delta;
         updateUI();
       }
+    }
+
+    // 카메라 화면에서 방금 찍은 직전 세트(원본+절단) 즉시 삭제 + 번호 -1 복구
+    async function undoLastShot() {
+      if (capturedFiles.length === 0) return;
+      const lastFile = capturedFiles[capturedFiles.length - 1];
+      const lastPrefix = getSeqPrefix(lastFile.name);
+      const lastNumInt = parseInt(lastPrefix, 10);
+
+      if (!confirm(`방금 찍은 [${lastNumInt}번] 원본+절단 사진을 지우고 다시 찍을까요?`)) return;
+
+      capturedFiles = capturedFiles.filter(f => getSeqPrefix(f.name) !== lastPrefix);
+      if (!isNaN(lastNumInt) && lastNumInt >= 1) {
+        currentNum = lastNumInt;
+      }
+      selectFirstTen();
+      await syncAllPhotosToDB();
+      updateUI();
+      showToast(`${lastNumInt}번 삭제 완료 (다시 촬영하세요)`);
     }
 
     async function resetAll() {
@@ -1041,3 +1072,9 @@
   </script>
 </body>
 </html>
+
+
+
+
+
+

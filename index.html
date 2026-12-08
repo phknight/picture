@@ -234,13 +234,13 @@
     .gallery-item-info { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; font-size: 12px; color: #ddd; }
     .gallery-footer { padding: 10px 12px; background: #141414; border-top: 1px solid #333; display: flex; gap: 8px; }
     .btn-share-full {
-      flex: 1.4;
+      flex: 1.5;
       background: #fee500;
       color: #191919;
       border: none;
       border-radius: 10px;
       padding: 12px 8px;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 800;
       cursor: pointer;
     }
@@ -376,8 +376,8 @@
     </div>
     <div class="gallery-grid" id="galleryGrid"></div>
     <div class="gallery-footer">
-      <button class="btn-download-full" id="downloadBtn" onclick="downloadSelectedPhotos()" disabled>선택 갤러리저장</button>
-      <button class="btn-share-full" id="shareBtn" onclick="shareSelectedPhotos()" disabled>선택 카톡전송 (0장)</button>
+      <button class="btn-download-full" id="downloadBtn" onclick="downloadSelectedZip()" disabled>선택 ZIP 저장</button>
+      <button class="btn-share-full" id="shareBtn" onclick="shareSelectedZip()" disabled>선택 ZIP 카톡전송 (0장)</button>
     </div>
   </div>
   <div class="tab-bar">
@@ -624,7 +624,7 @@
       deleteSelectedBtn.textContent = selCount > 0 ? `선택삭제 (${selCount})` : '선택삭제';
       downloadBtn.disabled = selCount === 0;
       shareBtn.disabled = selCount === 0;
-      shareBtn.textContent = `선택 카톡전송 (${selCount}장)`;
+      shareBtn.textContent = `선택 ZIP 카톡전송 (${selCount}장)`;
     }
 
     function openZoom(url) {
@@ -798,14 +798,11 @@
     window.addEventListener('focus', ensureCameraRunning);
 
     function playShutterFeedback() {
-      if (navigator.vibrate) {
-        navigator.vibrate(40);
-      }
+      if (navigator.vibrate) navigator.vibrate(40);
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = new AudioCtx();
         const now = ctx.currentTime;
-
         const osc1 = ctx.createOscillator();
         const gain1 = ctx.createGain();
         osc1.type = 'triangle';
@@ -817,37 +814,17 @@
         gain1.connect(ctx.destination);
         osc1.start(now);
         osc1.stop(now + 0.045);
-
-        const osc2 = ctx.createOscillator();
-        const gain2 = ctx.createGain();
-        osc2.type = 'triangle';
-        osc2.frequency.setValueAtTime(850, now + 0.055);
-        osc2.frequency.exponentialRampToValueAtTime(120, now + 0.11);
-        gain2.gain.setValueAtTime(0.35, now + 0.055);
-        gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.11);
-        osc2.connect(gain2);
-        gain2.connect(ctx.destination);
-        osc2.start(now + 0.055);
-        osc2.stop(now + 0.11);
       } catch (e) {}
     }
 
-    // 정확히 300KB 근방(290~300KB)으로 정밀 맞춤 압축 (이진 탐색)
     async function fitToExact300KB(sourceCanvas, isCrop = false) {
       const maxDim = isCrop ? 1280 : 1920;
       let w = sourceCanvas.width;
       let h = sourceCanvas.height;
-
       if (w > maxDim || h > maxDim) {
-        if (w > h) {
-          h = Math.round(h * (maxDim / w));
-          w = maxDim;
-        } else {
-          w = Math.round(w * (maxDim / h));
-          h = maxDim;
-        }
+        if (w > h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+        else { w = Math.round(w * (maxDim / h)); h = maxDim; }
       }
-
       const workCanvas = document.createElement('canvas');
       workCanvas.width = w;
       workCanvas.height = h;
@@ -855,30 +832,81 @@
 
       const targetBytes = 300 * 1024;
       let bestBlob = await new Promise(res => workCanvas.toBlob(res, 'image/jpeg', 0.99));
+      if (!bestBlob || bestBlob.size <= targetBytes) return bestBlob;
 
-      // 최고 화질(0.99)로 해도 300KB 이하면 그대로 반환 (보고서용 절단 사진 등)
-      if (!bestBlob || bestBlob.size <= targetBytes) {
-        return bestBlob;
-      }
-
-      // 300KB 초과 시 이진 탐색(7회)으로 300KB에 가장 가까운 화질 계산
-      let low = 0.10;
-      let high = 0.99;
-      let closestUnderBlob = null;
-
+      let low = 0.10, high = 0.99, closestUnderBlob = null;
       for (let i = 0; i < 7; i++) {
         const mid = (low + high) / 2;
         const blob = await new Promise(res => workCanvas.toBlob(res, 'image/jpeg', mid));
         if (!blob) break;
-        if (blob.size <= targetBytes) {
-          closestUnderBlob = blob;
-          low = mid;
-        } else {
-          high = mid;
-        }
+        if (blob.size <= targetBytes) { closestUnderBlob = blob; low = mid; }
+        else { high = mid; }
       }
-
       return closestUnderBlob || await new Promise(res => workCanvas.toBlob(res, 'image/jpeg', low));
+    }
+
+    // 외부 라이브러리 없는 순수 내장 ZIP 생성기 (UTF-8 한글 파일명 완벽 지원)
+    const crcTable = (() => {
+      const t = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        t[n] = c;
+      }
+      return t;
+    })();
+    function crc32(buf) {
+      let crc = 0 ^ (-1);
+      for (let i = 0; i < buf.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ buf[i]) & 0xff];
+      return (crc ^ (-1)) >>> 0;
+    }
+    async function createZipBlob(files) {
+      const encoder = new TextEncoder();
+      const parts = [], centralDir = [];
+      let offset = 0;
+      for (const file of files) {
+        const data = new Uint8Array(await file.arrayBuffer());
+        const nameBytes = encoder.encode(file.name);
+        const crc = crc32(data);
+        const localHeader = new Uint8Array(30 + nameBytes.length);
+        const lv = new DataView(localHeader.buffer);
+        lv.setUint32(0, 0x04034b50, true);
+        lv.setUint16(4, 20, true);
+        lv.setUint16(6, 0x0800, true); // UTF-8 flag
+        lv.setUint16(8, 0, true);      // STORE (JPEG 이미 압축됨)
+        lv.setUint32(14, crc, true);
+        lv.setUint32(18, data.length, true);
+        lv.setUint32(22, data.length, true);
+        lv.setUint16(26, nameBytes.length, true);
+        localHeader.set(nameBytes, 30);
+
+        const cdHeader = new Uint8Array(46 + nameBytes.length);
+        const cv = new DataView(cdHeader.buffer);
+        cv.setUint32(0, 0x02014b50, true);
+        cv.setUint16(4, 20, true);
+        cv.setUint16(6, 20, true);
+        cv.setUint16(8, 0x0800, true);
+        cv.setUint16(10, 0, true);
+        cv.setUint32(16, crc, true);
+        cv.setUint32(20, data.length, true);
+        cv.setUint32(24, data.length, true);
+        cv.setUint16(28, nameBytes.length, true);
+        cv.setUint32(42, offset, true);
+        cdHeader.set(nameBytes, 46);
+
+        parts.push(localHeader, data);
+        centralDir.push(cdHeader);
+        offset += localHeader.length + data.length;
+      }
+      const cdSize = centralDir.reduce((s, b) => s + b.length, 0);
+      const eocd = new Uint8Array(22);
+      const ev = new DataView(eocd.buffer);
+      ev.setUint32(0, 0x06054b50, true);
+      ev.setUint16(8, files.length, true);
+      ev.setUint16(10, files.length, true);
+      ev.setUint32(12, cdSize, true);
+      ev.setUint32(16, offset, true);
+      return new Blob([...parts, ...centralDir, eocd], { type: 'application/zip' });
     }
     async function takePhoto() {
       if (!video.videoWidth) {
@@ -985,7 +1013,7 @@
       capturedFiles.push(fullFile);
 
       if (cropBlob) {
-        const cropFile = new File([cropBlob], `${paddedNum}_crop.jpg`, { type: 'image/jpeg' });
+        const cropFile = new File([cropBlob], `${paddedNum}${safeCompany}_crop.jpg`, { type: 'image/jpeg' });
         capturedFiles.push(cropFile);
       }
 
@@ -1003,32 +1031,39 @@
         .map(item => item.file);
     }
 
-    function downloadSelectedPhotos() {
-      const files = getSelectedFilesInSubTab();
-      if (files.length === 0) return;
-      files.forEach((file, i) => {
-        setTimeout(() => {
-          const url = URL.createObjectURL(file);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = file.name;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-        }, i * 350);
-      });
-      alert(`선택한 ${files.length}장을 스마트폰 갤러리(Download 폴더)로 저장합니다.`);
+    function getZipFileName() {
+      const prefix = currentSubTab === 'full' ? '전체원본' : '보고서용절단';
+      const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
+      return `${prefix}${safeCompany}.zip`;
     }
 
-    async function shareSelectedPhotos() {
+    async function downloadSelectedZip() {
       const files = getSelectedFilesInSubTab();
       if (files.length === 0) return;
+      const zipBlob = await createZipBlob(files);
+      const zipName = getZipFileName();
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = zipName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`${zipName} 저장됨`);
+    }
+
+    async function shareSelectedZip() {
+      const files = getSelectedFilesInSubTab();
+      if (files.length === 0) return;
+      const zipBlob = await createZipBlob(files);
+      const zipName = getZipFileName();
+      const zipFile = new File([zipBlob], zipName, { type: 'application/zip' });
 
       try {
         await navigator.share({
-          files: files,
-          title: currentSubTab === 'full' ? '전체 원본 사진' : '보고서용 절단 사진'
+          files: [zipFile],
+          title: zipName
         });
-        if (confirm(`선택한 ${files.length}장 전송이 완료되었나요? 전송한 사진들만 보관함에서 지울까요?`)) {
+        if (confirm(`[${zipName}] 전송이 완료되었나요? 전송한 사진들만 보관함에서 지울까요?`)) {
           const sentSet = new Set(files);
           capturedFiles = capturedFiles.filter(f => !sentSet.has(f));
           selectAllInSubTab();
@@ -1038,7 +1073,7 @@
           renderGallery();
         }
       } catch (err) {
-        alert('브라우저 공유 제한에 걸렸습니다. 10장 이하씩 체크해서 보내시거나 왼쪽 [선택 갤러리저장]을 이용해 주세요!');
+        alert('ZIP 공유창이 열리지 않으면 왼쪽 파란색 [선택 ZIP 저장] 버튼을 눌러 저장한 뒤 카톡 파일 첨부로 보내주세요!');
       }
     }
 
@@ -1053,8 +1088,3 @@
   </script>
 </body>
 </html>
-
-
-
-
-

@@ -29,39 +29,51 @@
       background: rgba(20, 20, 20, 0.96);
       z-index: 10;
     }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
     .company-input {
       flex: 1;
       background: #222;
       color: #fff;
       border: 1px solid #444;
       border-radius: 6px;
-      padding: 6px 9px;
+      padding: 6px 8px;
       font-size: 13px;
       user-select: text;
       min-width: 0;
     }
     .company-input::placeholder { color: #888; }
-    .counter-control { display: flex; align-items: center; gap: 5px; }
+    .counter-control { display: flex; align-items: center; gap: 4px; }
     .btn-small {
       background: #333;
       color: #fff;
       border: 1px solid #555;
       border-radius: 6px;
-      padding: 6px 9px;
+      padding: 6px 8px;
       font-size: 12px;
       font-weight: bold;
       cursor: pointer;
       white-space: nowrap;
     }
     .btn-small:active { background: #555; }
-    .btn-reset { background: #991b1b; border-color: #dc2626; padding: 6px 8px; }
-    .btn-undo { background: #7c2d12; border-color: #ea580c; padding: 6px 8px; }
-    .btn-crop { background: #27272a; border-color: #555; padding: 6px 8px; }
+    .btn-reset { background: #991b1b; border-color: #dc2626; padding: 6px 7px; }
+    .btn-undo { background: #7c2d12; border-color: #ea580c; padding: 6px 7px; }
+    .btn-crop { background: #27272a; border-color: #555; padding: 6px 7px; }
     .btn-crop.on { background: #16a34a; border-color: #4ade80; color: #fff; }
-    .btn-size { background: #1d4ed8; border-color: #3b82f6; padding: 6px 8px; }
+    .btn-size { background: #1d4ed8; border-color: #3b82f6; padding: 6px 7px; }
     .btn-ten { background: #b45309; border-color: #f59e0b; padding: 6px 8px; }
-    .current-num-display { font-size: 16px; font-weight: 800; color: #facc15; min-width: 46px; text-align: center; }
+    .mode-group { display: flex; border: 1px solid #555; border-radius: 6px; overflow: hidden; }
+    .btn-mode {
+      background: #222;
+      color: #aaa;
+      border: none;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-mode.active-soil { background: #d97706; color: #fff; }
+    .btn-mode.active-rock { background: #4f46e5; color: #fff; }
+    .current-num-display { font-size: 15px; font-weight: 800; color: #facc15; min-width: 42px; text-align: center; }
 
     .camera-container {
       position: relative;
@@ -92,7 +104,7 @@
       top: -20px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(22, 163, 74, 0.9);
+      background: rgba(22, 163, 74, 0.92);
       color: #fff;
       font-size: 10px;
       font-weight: bold;
@@ -274,7 +286,7 @@
     .tab-btn.active { color: #facc15; border-top-color: #facc15; background: #1a1a1a; }
     @media (orientation: landscape) {
       #cameraTab.active { flex-direction: row; }
-      .top-bar { width: 185px; height: 100%; padding: 10px; justify-content: center; gap: 10px; border-right: 1px solid #333; overflow-y: auto; }
+      .top-bar { width: 195px; height: 100%; padding: 10px; justify-content: center; gap: 10px; border-right: 1px solid #333; overflow-y: auto; }
       .row { flex-direction: column; align-items: stretch; }
       .counter-control { justify-content: space-between; }
       .shutter-area { width: 92px; height: 100%; border-top: none; border-left: 1px solid #333; }
@@ -328,16 +340,20 @@
           <div class="current-num-display" id="numDisplay">1번</div>
           <button class="btn-small" onclick="changeNum(1)">+1</button>
         </div>
-        <div style="display:flex; gap:4px;">
-          <button class="btn-small btn-crop on" id="cropToggleBtn" onclick="toggleCropMode()">크롭 ON</button>
-          <button class="btn-small btn-size" onclick="resetCropBox()">중앙초기화</button>
+        <div style="display:flex; gap:4px; align-items:center;">
+          <button class="btn-small btn-crop on" id="cropToggleBtn" onclick="toggleCropMode()">크롭ON</button>
+          <button class="btn-small btn-size" onclick="resetCropBox()">중앙</button>
+          <div class="mode-group">
+            <button class="btn-mode active-soil" id="modeSoilBtn" onclick="setSpecimenMode('soil')">토사</button>
+            <button class="btn-mode" id="modeRockBtn" onclick="setSpecimenMode('rock')">암석</button>
+          </div>
         </div>
       </div>
     </div>
     <div class="camera-container" id="cameraContainer">
       <video id="video" autoplay playsinline></video>
       <div class="crop-guide" id="cropGuide">
-        <span class="crop-guide-label" id="cropGuideLabel">두손가락:크기 / 한손가락:이동</span>
+        <span class="crop-guide-label" id="cropGuideLabel">토사 (3.49×6.3)</span>
       </div>
       <div class="focus-ring" id="focusRing"></div>
       <div class="preview-tag" id="previewTag">
@@ -384,11 +400,18 @@
       navigator.serviceWorker.register('./sw.js');
     }
 
+    // 엑셀 2003 양식 규격 상수 (토사: 너비 3.49 × 높이 6.3 / 암석: 너비 3.76 × 높이 7.01)
+    const SPECIMEN_SPECS = {
+      soil: { label: '토사 (3.49×6.3)', wCm: 3.49, hCm: 6.30, outW: 554, outH: 1000 },
+      rock: { label: '암석 (3.76×7.01)', wCm: 3.76, hCm: 7.01, outW: 536, outH: 1000 }
+    };
+
     let currentNum = parseInt(localStorage.getItem('seq_cam_num')) || 1;
     let companyName = localStorage.getItem('seq_cam_company') || '';
     let isCropOn = localStorage.getItem('seq_cam_crop') !== 'false';
-    let cropShortRatio = parseFloat(localStorage.getItem('seq_cam_crop_short')) || 32;
-    let cropLongRatio = parseFloat(localStorage.getItem('seq_cam_crop_long')) || 65;
+    let specimenMode = localStorage.getItem('seq_cam_mode') || 'soil';
+    // 가이드 박스 높이 비율 (컨테이너 높이 대비 %, 가로 폭은 비율에 맞춰 자동 계산)
+    let cropScaleH = parseFloat(localStorage.getItem('seq_cam_crop_scale')) || 65;
     let cropCenterX = parseFloat(localStorage.getItem('seq_cam_crop_cx')) || 50;
     let cropCenterY = parseFloat(localStorage.getItem('seq_cam_crop_cy')) || 50;
 
@@ -413,6 +436,8 @@
     const subTabFull = document.getElementById('subTabFull');
     const subTabCrop = document.getElementById('subTabCrop');
     const cropToggleBtn = document.getElementById('cropToggleBtn');
+    const modeSoilBtn = document.getElementById('modeSoilBtn');
+    const modeRockBtn = document.getElementById('modeRockBtn');
     const cropGuide = document.getElementById('cropGuide');
     const cropGuideLabel = document.getElementById('cropGuideLabel');
     const cameraContainer = document.getElementById('cameraContainer');
@@ -423,29 +448,37 @@
     const focusRing = document.getElementById('focusRing');
 
     companyInput.value = companyName;
+    updateModeUI();
     updateCropUI();
     applyCropGuideStyle();
 
-    // 카메라 화면 터치 제스처:
-    // 1) 두 손가락 벌리기/오므리기 -> 가로 폭 & 세로 높이 독립 조절
-    // 2) 한 손가락 드래그 -> 박스 위치 이동
-    // 3) 한 손가락 제자리 톡 터치 -> 초점 다시 맞추기
-    let gestureMode = 'none'; // 'tap', 'drag', 'pinch'
+    function setSpecimenMode(mode) {
+      specimenMode = mode;
+      localStorage.setItem('seq_cam_mode', mode);
+      updateModeUI();
+      applyCropGuideStyle();
+      showToast(mode === 'soil' ? '토사 일축 모드 (3.49×6.3cm)' : '암석 시험 모드 (3.76×7.01cm)');
+    }
+
+    function updateModeUI() {
+      modeSoilBtn.classList.toggle('active-soil', specimenMode === 'soil');
+      modeRockBtn.classList.toggle('active-rock', specimenMode === 'rock');
+      cropGuideLabel.textContent = SPECIMEN_SPECS[specimenMode].label;
+    }
+
+    // 두 손가락 핀치(고정 비율 크기 조절) + 한 손가락 드래그(위치 이동) + 탭(초점)
+    let gestureMode = 'none';
     let touchStartX = 0, touchStartY = 0;
     let initCenterX = 50, initCenterY = 50;
-    let pinchStartSpanX = 0, pinchStartSpanY = 0;
-    let pinchInitBoxW = 32, pinchInitBoxH = 65;
+    let pinchStartDist = 0, pinchInitScale = 65;
 
     cameraContainer.addEventListener('touchstart', (e) => {
       if (e.touches.length === 2 && isCropOn) {
         e.preventDefault();
         gestureMode = 'pinch';
         const t1 = e.touches[0], t2 = e.touches[1];
-        pinchStartSpanX = Math.abs(t1.clientX - t2.clientX);
-        pinchStartSpanY = Math.abs(t1.clientY - t2.clientY);
-        const isRotated = (video.videoHeight > video.videoWidth) && (physicalTilt !== 0);
-        pinchInitBoxW = isRotated ? cropLongRatio : cropShortRatio;
-        pinchInitBoxH = isRotated ? cropShortRatio : cropLongRatio;
+        pinchStartDist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+        pinchInitScale = cropScaleH;
       } else if (e.touches.length === 1) {
         gestureMode = 'tap';
         touchStartX = e.touches[0].clientX;
@@ -462,23 +495,9 @@
       if (e.touches.length === 2 && gestureMode === 'pinch') {
         e.preventDefault();
         const t1 = e.touches[0], t2 = e.touches[1];
-        const curSpanX = Math.abs(t1.clientX - t2.clientX);
-        const curSpanY = Math.abs(t1.clientY - t2.clientY);
-
-        const deltaWPct = ((curSpanX - pinchStartSpanX) / rect.width) * 100 * 1.35;
-        const deltaHPct = ((curSpanY - pinchStartSpanY) / rect.height) * 100 * 1.35;
-
-        const newW = Math.max(12, Math.min(92, pinchInitBoxW + deltaWPct));
-        const newH = Math.max(12, Math.min(92, pinchInitBoxH + deltaHPct));
-
-        const isRotated = (video.videoHeight > video.videoWidth) && (physicalTilt !== 0);
-        if (isRotated) {
-          cropLongRatio = newW;
-          cropShortRatio = newH;
-        } else {
-          cropShortRatio = newW;
-          cropLongRatio = newH;
-        }
+        const curDist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+        const deltaPct = ((curDist - pinchStartDist) / Math.min(rect.width, rect.height)) * 100 * 1.1;
+        cropScaleH = Math.max(20, Math.min(92, pinchInitScale + deltaPct));
         applyCropGuideStyle();
       } else if (e.touches.length === 1 && (gestureMode === 'tap' || gestureMode === 'drag')) {
         const dxPx = e.touches[0].clientX - touchStartX;
@@ -488,10 +507,8 @@
         }
         if (gestureMode === 'drag') {
           e.preventDefault();
-          const dxPct = (dxPx / rect.width) * 100;
-          const dyPct = (dyPx / rect.height) * 100;
-          cropCenterX = initCenterX + dxPct;
-          cropCenterY = initCenterY + dyPct;
+          cropCenterX = initCenterX + (dxPx / rect.width) * 100;
+          cropCenterY = initCenterY + (dyPx / rect.height) * 100;
           applyCropGuideStyle();
         }
       }
@@ -504,27 +521,22 @@
       } else if (gestureMode === 'drag' || gestureMode === 'pinch') {
         saveCropBoxState();
       }
-      if (e.touches.length === 0) {
-        gestureMode = 'none';
-      }
+      if (e.touches.length === 0) gestureMode = 'none';
     });
 
-    // PC 테스트용 클릭 초점 지원
     cameraContainer.addEventListener('click', (e) => {
       if ('ontouchstart' in window) return;
       refocusCameraAt(e.clientX, e.clientY);
     });
 
     function saveCropBoxState() {
-      localStorage.setItem('seq_cam_crop_short', cropShortRatio);
-      localStorage.setItem('seq_cam_crop_long', cropLongRatio);
+      localStorage.setItem('seq_cam_crop_scale', cropScaleH);
       localStorage.setItem('seq_cam_crop_cx', cropCenterX);
       localStorage.setItem('seq_cam_crop_cy', cropCenterY);
     }
 
     function resetCropBox() {
-      cropShortRatio = 32;
-      cropLongRatio = 65;
+      cropScaleH = 65;
       cropCenterX = 50;
       cropCenterY = 50;
       saveCropBoxState();
@@ -538,37 +550,57 @@
       updateCropUI();
     }
 
+    // 실제 화면 픽셀 비율을 계산해 토사(3.49:6.3) / 암석(3.76:7.01) 정확한 직사각형 유지
     function applyCropGuideStyle() {
-      const isStreamPortrait = video.videoHeight > video.videoWidth;
-      let wPct = cropShortRatio;
-      let hPct = cropLongRatio;
+      const spec = SPECIMEN_SPECS[specimenMode];
+      const aspectRatio = spec.wCm / spec.hCm; // 약 0.554 (토사) / 0.536 (암석)
+      const contW = cameraContainer.clientWidth || window.innerWidth;
+      const contH = cameraContainer.clientHeight || window.innerHeight;
 
-      if (isStreamPortrait && physicalTilt === -90) {
-        wPct = cropLongRatio;
-        hPct = cropShortRatio;
-        cropGuideLabel.style.top = '50%';
-        cropGuideLabel.style.bottom = 'auto';
-        cropGuideLabel.style.left = 'auto';
-        cropGuideLabel.style.right = '-14px';
-        cropGuideLabel.style.transform = 'translate(50%, -50%) rotate(90deg)';
-      } else if (isStreamPortrait && physicalTilt === 90) {
-        wPct = cropLongRatio;
-        hPct = cropShortRatio;
-        cropGuideLabel.style.top = '50%';
-        cropGuideLabel.style.bottom = 'auto';
-        cropGuideLabel.style.left = '-14px';
-        cropGuideLabel.style.right = 'auto';
-        cropGuideLabel.style.transform = 'translate(-50%, -50%) rotate(-90deg)';
-      } else {
+      const isStreamPortrait = video.videoHeight > video.videoWidth;
+      const isRotated = isStreamPortrait && (physicalTilt !== 0);
+
+      let boxW_px, boxH_px;
+      if (!isRotated) {
+        boxH_px = contH * (cropScaleH / 100);
+        boxW_px = boxH_px * aspectRatio;
+        if (boxW_px > contW * 0.92) {
+          boxW_px = contW * 0.92;
+          boxH_px = boxW_px / aspectRatio;
+        }
         cropGuideLabel.style.top = '-20px';
         cropGuideLabel.style.bottom = 'auto';
         cropGuideLabel.style.left = '50%';
         cropGuideLabel.style.right = 'auto';
         cropGuideLabel.style.transform = 'translateX(-50%) rotate(0deg)';
+      } else {
+        // 가로로 눕혀 찍을 때도 시료 방향에 맞춰 긴 쪽/짧은 쪽 비율 그대로 유지
+        boxW_px = contW * (cropScaleH / 100);
+        boxH_px = boxW_px * aspectRatio;
+        if (boxH_px > contH * 0.92) {
+          boxH_px = contH * 0.92;
+          boxW_px = boxH_px / aspectRatio;
+        }
+        if (physicalTilt === -90) {
+          cropGuideLabel.style.top = '50%';
+          cropGuideLabel.style.bottom = 'auto';
+          cropGuideLabel.style.left = 'auto';
+          cropGuideLabel.style.right = '-14px';
+          cropGuideLabel.style.transform = 'translate(50%, -50%) rotate(90deg)';
+        } else {
+          cropGuideLabel.style.top = '50%';
+          cropGuideLabel.style.bottom = 'auto';
+          cropGuideLabel.style.left = '-14px';
+          cropGuideLabel.style.right = 'auto';
+          cropGuideLabel.style.transform = 'translate(-50%, -50%) rotate(-90deg)';
+        }
       }
 
+      const wPct = (boxW_px / contW) * 100;
+      const hPct = (boxH_px / contH) * 100;
       const halfW = wPct / 2;
       const halfH = hPct / 2;
+
       cropCenterX = Math.max(halfW, Math.min(100 - halfW, cropCenterX));
       cropCenterY = Math.max(halfH, Math.min(100 - halfH, cropCenterY));
 
@@ -579,7 +611,7 @@
     }
 
     function updateCropUI() {
-      cropToggleBtn.textContent = isCropOn ? '크롭 ON' : '크롭 OFF';
+      cropToggleBtn.textContent = isCropOn ? '크롭ON' : '크롭OFF';
       cropToggleBtn.classList.toggle('on', isCropOn);
       cropGuide.classList.toggle('hidden', !isCropOn);
     }
@@ -874,6 +906,7 @@
             advanced: [{ focusMode: 'continuous' }]
           }).catch(() => {});
         }
+        applyCropGuideStyle();
       } catch (err) {
         console.error(err);
       }
@@ -943,7 +976,7 @@
       const maxDim = isCrop ? 1280 : 1920;
       let w = sourceCanvas.width;
       let h = sourceCanvas.height;
-      if (w > maxDim || h > maxDim) {
+      if (!isCrop && (w > maxDim || h > maxDim)) {
         if (w > h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
         else { w = Math.round(w * (maxDim / h)); h = maxDim; }
       }
@@ -1001,6 +1034,7 @@
       const paddedNum = String(currentNum).padStart(3, '0');
       const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
 
+      // 토사(554×1000) / 암석(536×1000) 항상 일정한 고정 규격(px)으로 리사이즈하여 출력
       let cropBlob = null;
       if (isCropOn) {
         const contW = cameraContainer.clientWidth || window.innerWidth;
@@ -1020,23 +1054,27 @@
         const visX = isRotated ? visibleRatioY : visibleRatioX;
         const visY = isRotated ? visibleRatioX : visibleRatioY;
 
-        const effW = (cropShortRatio / 100) * visX;
-        const effH = (cropLongRatio / 100) * visY;
+        const guideWPct = parseFloat(cropGuide.style.width) || 32;
+        const guideHPct = parseFloat(cropGuide.style.height) || 65;
+
+        const effW = (guideWPct / 100) * visX;
+        const effH = (guideHPct / 100) * visY;
         const effCx = 0.5 + ((cropCenterX - 50) / 100) * visX;
         const effCy = 0.5 + ((cropCenterY - 50) / 100) * visY;
 
-        const cropW = Math.max(10, Math.round(canvas.width * effW));
-        const cropH = Math.max(10, Math.round(canvas.height * effH));
-        let cropX = Math.round(canvas.width * effCx - cropW / 2);
-        let cropY = Math.round(canvas.height * effCy - cropH / 2);
+        const srcW = Math.max(10, Math.round(canvas.width * effW));
+        const srcH = Math.max(10, Math.round(canvas.height * effH));
+        let srcX = Math.round(canvas.width * effCx - srcW / 2);
+        let srcY = Math.round(canvas.height * effCy - srcH / 2);
 
-        cropX = Math.max(0, Math.min(canvas.width - cropW, cropX));
-        cropY = Math.max(0, Math.min(canvas.height - cropH, cropY));
+        srcX = Math.max(0, Math.min(canvas.width - srcW, srcX));
+        srcY = Math.max(0, Math.min(canvas.height - srcH, srcY));
 
-        cropCanvas.width = cropW;
-        cropCanvas.height = cropH;
+        const spec = SPECIMEN_SPECS[specimenMode];
+        cropCanvas.width = isRotated ? spec.outH : spec.outW;
+        cropCanvas.height = isRotated ? spec.outW : spec.outH;
         const cCtx = cropCanvas.getContext('2d');
-        cCtx.drawImage(canvas, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+        cCtx.drawImage(canvas, srcX, srcY, srcW, srcH, 0, 0, cropCanvas.width, cropCanvas.height);
         cropBlob = await fitToExact300KB(cropCanvas, true);
       }
 
@@ -1103,7 +1141,7 @@
       selectFirstTen();
       await syncAllPhotosToDB();
       const fullKB = Math.round(fullBlob.size / 1024);
-      showToast(cropBlob ? `${currentNum}번 원본(${fullKB}KB) + 절단 저장됨` : `${currentNum}번 촬영 완료 (${fullKB}KB)`);
+      showToast(cropBlob ? `${currentNum}번 원본(${fullKB}KB) + ${specimenMode === 'soil' ? '토사' : '암석'} 저장됨` : `${currentNum}번 촬영 완료 (${fullKB}KB)`);
       currentNum++;
       updateUI();
     }

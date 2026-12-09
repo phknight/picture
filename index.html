@@ -85,13 +85,19 @@
       background: #000;
     }
     video { width: 100%; height: 100%; object-fit: cover; }
+
+    /* 손가락 드래그로 이동 가능한 크롭 가이드 네모 */
     .crop-guide {
       position: absolute;
-      border: 2px dashed rgba(74, 222, 128, 0.92);
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      border: 2px dashed rgba(74, 222, 128, 0.95);
+      background: rgba(74, 222, 128, 0.04);
       box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25);
-      pointer-events: none;
-      z-index: 8;
-      transition: width 0.1s ease, height 0.1s ease;
+      touch-action: none;
+      cursor: move;
+      z-index: 9;
     }
     .crop-guide.hidden { display: none; }
     .crop-guide-label {
@@ -99,15 +105,17 @@
       top: -20px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(22, 163, 74, 0.88);
+      background: rgba(22, 163, 74, 0.9);
       color: #fff;
       font-size: 10px;
       font-weight: bold;
       padding: 2px 6px;
       border-radius: 4px;
       white-space: nowrap;
+      pointer-events: none;
       transition: all 0.2s ease;
     }
+
     .focus-ring {
       position: absolute;
       width: 64px;
@@ -335,7 +343,7 @@
         </div>
         <div style="display:flex; gap:4px;">
           <button class="btn-small btn-crop on" id="cropToggleBtn" onclick="toggleCropMode()">크롭 ON</button>
-          <button class="btn-small btn-size" id="sizeToggleBtn" onclick="toggleSizePanel()">크기</button>
+          <button class="btn-small btn-size" id="sizeToggleBtn" onclick="toggleSizePanel()">크기/위치</button>
         </div>
       </div>
       <div class="size-panel" id="sizePanel">
@@ -347,12 +355,13 @@
           <span>세로 높이</span>
           <input type="range" id="cropHeightSlider" min="20" max="85" oninput="updateCropDimensions()">
         </div>
+        <button class="btn-small" style="width:100%; margin-top:2px; background:#27272a;" onclick="resetCropPosition()">네모 위치 중앙으로 초기화 (드래그 이동 가능)</button>
       </div>
     </div>
     <div class="camera-container" id="cameraContainer" onclick="refocusCamera(event)">
       <video id="video" autoplay playsinline></video>
       <div class="crop-guide" id="cropGuide">
-        <span class="crop-guide-label" id="cropGuideLabel">보고서용 절단 영역</span>
+        <span class="crop-guide-label" id="cropGuideLabel">보고서용 절단 (드래그 이동)</span>
       </div>
       <div class="focus-ring" id="focusRing"></div>
       <div class="preview-tag" id="previewTag">
@@ -404,6 +413,9 @@
     let isCropOn = localStorage.getItem('seq_cam_crop') !== 'false';
     let cropShortRatio = parseInt(localStorage.getItem('seq_cam_crop_short')) || 32;
     let cropLongRatio = parseInt(localStorage.getItem('seq_cam_crop_long')) || 65;
+    // 네모 중심점 비율 (기본 50%, 50% 정중앙)
+    let cropCenterX = parseFloat(localStorage.getItem('seq_cam_crop_cx')) || 50;
+    let cropCenterY = parseFloat(localStorage.getItem('seq_cam_crop_cy')) || 50;
 
     let capturedFiles = [];
     let selectedIndices = new Set();
@@ -444,6 +456,47 @@
     updateCropUI();
     applyCropGuideStyle();
 
+    // 손가락 터치/마우스 드래그로 네모 위치 이동
+    let isDraggingCrop = false;
+    cropGuide.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      isDraggingCrop = true;
+      cropGuide.setPointerCapture(e.pointerId);
+    });
+    cropGuide.addEventListener('pointermove', (e) => {
+      if (!isDraggingCrop) return;
+      e.stopPropagation();
+      const rect = cameraContainer.getBoundingClientRect();
+      let pctX = ((e.clientX - rect.left) / rect.width) * 100;
+      let pctY = ((e.clientY - rect.top) / rect.height) * 100;
+
+      const curW = parseFloat(cropGuide.style.width) || 32;
+      const curH = parseFloat(cropGuide.style.height) || 65;
+      const halfW = curW / 2;
+      const halfH = curH / 2;
+
+      cropCenterX = Math.max(halfW, Math.min(100 - halfW, pctX));
+      cropCenterY = Math.max(halfH, Math.min(100 - halfH, pctY));
+      applyCropGuideStyle();
+    });
+    cropGuide.addEventListener('pointerup', (e) => {
+      if (!isDraggingCrop) return;
+      e.stopPropagation();
+      isDraggingCrop = false;
+      localStorage.setItem('seq_cam_crop_cx', cropCenterX);
+      localStorage.setItem('seq_cam_crop_cy', cropCenterY);
+    });
+    cropGuide.addEventListener('click', (e) => e.stopPropagation());
+
+    function resetCropPosition() {
+      cropCenterX = 50;
+      cropCenterY = 50;
+      localStorage.setItem('seq_cam_crop_cx', 50);
+      localStorage.setItem('seq_cam_crop_cy', 50);
+      applyCropGuideStyle();
+      showToast('네모 위치 중앙 복귀됨');
+    }
+
     function toggleCropMode() {
       isCropOn = !isCropOn;
       localStorage.setItem('seq_cam_crop', isCropOn);
@@ -464,31 +517,42 @@
 
     function applyCropGuideStyle() {
       const isStreamPortrait = video.videoHeight > video.videoWidth;
+      let wPct = cropShortRatio;
+      let hPct = cropLongRatio;
+
       if (isStreamPortrait && physicalTilt === -90) {
-        cropGuide.style.width = cropLongRatio + '%';
-        cropGuide.style.height = cropShortRatio + '%';
+        wPct = cropLongRatio;
+        hPct = cropShortRatio;
         cropGuideLabel.style.top = '50%';
         cropGuideLabel.style.bottom = 'auto';
         cropGuideLabel.style.left = 'auto';
         cropGuideLabel.style.right = '-14px';
         cropGuideLabel.style.transform = 'translate(50%, -50%) rotate(90deg)';
       } else if (isStreamPortrait && physicalTilt === 90) {
-        cropGuide.style.width = cropLongRatio + '%';
-        cropGuide.style.height = cropShortRatio + '%';
+        wPct = cropLongRatio;
+        hPct = cropShortRatio;
         cropGuideLabel.style.top = '50%';
         cropGuideLabel.style.bottom = 'auto';
         cropGuideLabel.style.left = '-14px';
         cropGuideLabel.style.right = 'auto';
         cropGuideLabel.style.transform = 'translate(-50%, -50%) rotate(-90deg)';
       } else {
-        cropGuide.style.width = cropShortRatio + '%';
-        cropGuide.style.height = cropLongRatio + '%';
         cropGuideLabel.style.top = '-20px';
         cropGuideLabel.style.bottom = 'auto';
         cropGuideLabel.style.left = '50%';
         cropGuideLabel.style.right = 'auto';
         cropGuideLabel.style.transform = 'translateX(-50%) rotate(0deg)';
       }
+
+      const halfW = wPct / 2;
+      const halfH = hPct / 2;
+      cropCenterX = Math.max(halfW, Math.min(100 - halfW, cropCenterX));
+      cropCenterY = Math.max(halfH, Math.min(100 - halfH, cropCenterY));
+
+      cropGuide.style.width = wPct + '%';
+      cropGuide.style.height = hPct + '%';
+      cropGuide.style.left = cropCenterX + '%';
+      cropGuide.style.top = cropCenterY + '%';
     }
 
     function updateCropUI() {
@@ -520,7 +584,6 @@
       return file.name.includes('_crop.');
     }
 
-    // 파일명에서 앞의 순번 접두어(예: "003") 추출하여 짝꿍 판별
     function getSeqPrefix(fileName) {
       const m = fileName.match(/^(\d+)/);
       return m ? m[1] : fileName;
@@ -653,7 +716,6 @@
       document.getElementById('zoomOverlay').classList.remove('open');
     }
 
-    // 체크된 번호의 원본 + 절단 사진 세트를 한꺼번에 동시 삭제
     async function deleteSelectedPhotos() {
       const entries = getSubTabEntries();
       const selectedEntries = entries.filter(item => selectedIndices.has(item.idx));
@@ -736,7 +798,6 @@
       }
     }
 
-    // 카메라 화면에서 방금 찍은 직전 세트(원본+절단) 즉시 삭제 + 번호 -1 복구
     async function undoLastShot() {
       if (capturedFiles.length === 0) return;
       const lastFile = capturedFiles[capturedFiles.length - 1];
@@ -918,6 +979,7 @@
       const paddedNum = String(currentNum).padStart(3, '0');
       const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
 
+      // 드래그로 이동시킨 네모 위치(cropCenterX, cropCenterY)와 크기까지 1:1 정밀 계산
       let cropBlob = null;
       if (isCropOn) {
         const contW = cameraContainer.clientWidth || window.innerWidth;
@@ -934,13 +996,21 @@
         }
 
         const isRotated = isStreamPortrait && (physicalTilt !== 0);
-        const effShortRatio = (cropShortRatio / 100) * (isRotated ? visibleRatioY : visibleRatioX);
-        const effLongRatio = (cropLongRatio / 100) * (isRotated ? visibleRatioX : visibleRatioY);
+        const visX = isRotated ? visibleRatioY : visibleRatioX;
+        const visY = isRotated ? visibleRatioX : visibleRatioY;
 
-        const cropW = Math.round(canvas.width * effShortRatio);
-        const cropH = Math.round(canvas.height * effLongRatio);
-        const cropX = Math.round((canvas.width - cropW) / 2);
-        const cropY = Math.round((canvas.height - cropH) / 2);
+        const effW = (cropShortRatio / 100) * visX;
+        const effH = (cropLongRatio / 100) * visY;
+        const effCx = 0.5 + ((cropCenterX - 50) / 100) * visX;
+        const effCy = 0.5 + ((cropCenterY - 50) / 100) * visY;
+
+        const cropW = Math.max(10, Math.round(canvas.width * effW));
+        const cropH = Math.max(10, Math.round(canvas.height * effH));
+        let cropX = Math.round(canvas.width * effCx - cropW / 2);
+        let cropY = Math.round(canvas.height * effCy - cropH / 2);
+
+        cropX = Math.max(0, Math.min(canvas.width - cropW, cropX));
+        cropY = Math.max(0, Math.min(canvas.height - cropH, cropY));
 
         cropCanvas.width = cropW;
         cropCanvas.height = cropH;

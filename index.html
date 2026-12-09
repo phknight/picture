@@ -62,19 +62,7 @@
     .btn-size { background: #1d4ed8; border-color: #3b82f6; padding: 6px 8px; }
     .btn-ten { background: #b45309; border-color: #f59e0b; padding: 6px 8px; }
     .current-num-display { font-size: 16px; font-weight: 800; color: #facc15; min-width: 46px; text-align: center; }
-    .size-panel {
-      display: none;
-      flex-direction: column;
-      gap: 6px;
-      background: #1a1a1a;
-      border: 1px solid #333;
-      border-radius: 8px;
-      padding: 8px 10px;
-    }
-    .size-panel.open { display: flex; }
-    .slider-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #ddd; }
-    .slider-row span { min-width: 58px; font-weight: bold; }
-    .slider-row input[type="range"] { flex: 1; accent-color: #4ade80; }
+
     .camera-container {
       position: relative;
       flex: 1;
@@ -82,21 +70,20 @@
       justify-content: center;
       align-items: center;
       overflow: hidden;
+      touch-action: none;
       background: #000;
     }
-    video { width: 100%; height: 100%; object-fit: cover; }
+    video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 
-    /* 손가락 드래그로 이동 가능한 크롭 가이드 네모 */
     .crop-guide {
       position: absolute;
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
       border: 2px dashed rgba(74, 222, 128, 0.95);
-      background: rgba(74, 222, 128, 0.04);
+      background: rgba(74, 222, 128, 0.03);
       box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25);
-      touch-action: none;
-      cursor: move;
+      pointer-events: none;
       z-index: 9;
     }
     .crop-guide.hidden { display: none; }
@@ -343,25 +330,14 @@
         </div>
         <div style="display:flex; gap:4px;">
           <button class="btn-small btn-crop on" id="cropToggleBtn" onclick="toggleCropMode()">크롭 ON</button>
-          <button class="btn-small btn-size" id="sizeToggleBtn" onclick="toggleSizePanel()">크기/위치</button>
+          <button class="btn-small btn-size" onclick="resetCropBox()">중앙초기화</button>
         </div>
-      </div>
-      <div class="size-panel" id="sizePanel">
-        <div class="slider-row">
-          <span>가로 폭</span>
-          <input type="range" id="cropWidthSlider" min="15" max="85" oninput="updateCropDimensions()">
-        </div>
-        <div class="slider-row">
-          <span>세로 높이</span>
-          <input type="range" id="cropHeightSlider" min="20" max="85" oninput="updateCropDimensions()">
-        </div>
-        <button class="btn-small" style="width:100%; margin-top:2px; background:#27272a;" onclick="resetCropPosition()">네모 위치 중앙으로 초기화 (드래그 이동 가능)</button>
       </div>
     </div>
-    <div class="camera-container" id="cameraContainer" onclick="refocusCamera(event)">
+    <div class="camera-container" id="cameraContainer">
       <video id="video" autoplay playsinline></video>
       <div class="crop-guide" id="cropGuide">
-        <span class="crop-guide-label" id="cropGuideLabel">보고서용 절단 (드래그 이동)</span>
+        <span class="crop-guide-label" id="cropGuideLabel">두손가락:크기 / 한손가락:이동</span>
       </div>
       <div class="focus-ring" id="focusRing"></div>
       <div class="preview-tag" id="previewTag">
@@ -411,9 +387,8 @@
     let currentNum = parseInt(localStorage.getItem('seq_cam_num')) || 1;
     let companyName = localStorage.getItem('seq_cam_company') || '';
     let isCropOn = localStorage.getItem('seq_cam_crop') !== 'false';
-    let cropShortRatio = parseInt(localStorage.getItem('seq_cam_crop_short')) || 32;
-    let cropLongRatio = parseInt(localStorage.getItem('seq_cam_crop_long')) || 65;
-    // 네모 중심점 비율 (기본 50%, 50% 정중앙)
+    let cropShortRatio = parseFloat(localStorage.getItem('seq_cam_crop_short')) || 32;
+    let cropLongRatio = parseFloat(localStorage.getItem('seq_cam_crop_long')) || 65;
     let cropCenterX = parseFloat(localStorage.getItem('seq_cam_crop_cx')) || 50;
     let cropCenterY = parseFloat(localStorage.getItem('seq_cam_crop_cy')) || 50;
 
@@ -438,9 +413,6 @@
     const subTabFull = document.getElementById('subTabFull');
     const subTabCrop = document.getElementById('subTabCrop');
     const cropToggleBtn = document.getElementById('cropToggleBtn');
-    const sizePanel = document.getElementById('sizePanel');
-    const cropWidthSlider = document.getElementById('cropWidthSlider');
-    const cropHeightSlider = document.getElementById('cropHeightSlider');
     const cropGuide = document.getElementById('cropGuide');
     const cropGuideLabel = document.getElementById('cropGuideLabel');
     const cameraContainer = document.getElementById('cameraContainer');
@@ -451,68 +423,119 @@
     const focusRing = document.getElementById('focusRing');
 
     companyInput.value = companyName;
-    cropWidthSlider.value = cropShortRatio;
-    cropHeightSlider.value = cropLongRatio;
     updateCropUI();
     applyCropGuideStyle();
 
-    // 손가락 터치/마우스 드래그로 네모 위치 이동
-    let isDraggingCrop = false;
-    cropGuide.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      isDraggingCrop = true;
-      cropGuide.setPointerCapture(e.pointerId);
-    });
-    cropGuide.addEventListener('pointermove', (e) => {
-      if (!isDraggingCrop) return;
-      e.stopPropagation();
+    // 카메라 화면 터치 제스처:
+    // 1) 두 손가락 벌리기/오므리기 -> 가로 폭 & 세로 높이 독립 조절
+    // 2) 한 손가락 드래그 -> 박스 위치 이동
+    // 3) 한 손가락 제자리 톡 터치 -> 초점 다시 맞추기
+    let gestureMode = 'none'; // 'tap', 'drag', 'pinch'
+    let touchStartX = 0, touchStartY = 0;
+    let initCenterX = 50, initCenterY = 50;
+    let pinchStartSpanX = 0, pinchStartSpanY = 0;
+    let pinchInitBoxW = 32, pinchInitBoxH = 65;
+
+    cameraContainer.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2 && isCropOn) {
+        e.preventDefault();
+        gestureMode = 'pinch';
+        const t1 = e.touches[0], t2 = e.touches[1];
+        pinchStartSpanX = Math.abs(t1.clientX - t2.clientX);
+        pinchStartSpanY = Math.abs(t1.clientY - t2.clientY);
+        const isRotated = (video.videoHeight > video.videoWidth) && (physicalTilt !== 0);
+        pinchInitBoxW = isRotated ? cropLongRatio : cropShortRatio;
+        pinchInitBoxH = isRotated ? cropShortRatio : cropLongRatio;
+      } else if (e.touches.length === 1) {
+        gestureMode = 'tap';
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        initCenterX = cropCenterX;
+        initCenterY = cropCenterY;
+      }
+    }, { passive: false });
+
+    cameraContainer.addEventListener('touchmove', (e) => {
+      if (!isCropOn) return;
       const rect = cameraContainer.getBoundingClientRect();
-      let pctX = ((e.clientX - rect.left) / rect.width) * 100;
-      let pctY = ((e.clientY - rect.top) / rect.height) * 100;
 
-      const curW = parseFloat(cropGuide.style.width) || 32;
-      const curH = parseFloat(cropGuide.style.height) || 65;
-      const halfW = curW / 2;
-      const halfH = curH / 2;
+      if (e.touches.length === 2 && gestureMode === 'pinch') {
+        e.preventDefault();
+        const t1 = e.touches[0], t2 = e.touches[1];
+        const curSpanX = Math.abs(t1.clientX - t2.clientX);
+        const curSpanY = Math.abs(t1.clientY - t2.clientY);
 
-      cropCenterX = Math.max(halfW, Math.min(100 - halfW, pctX));
-      cropCenterY = Math.max(halfH, Math.min(100 - halfH, pctY));
-      applyCropGuideStyle();
+        const deltaWPct = ((curSpanX - pinchStartSpanX) / rect.width) * 100 * 1.35;
+        const deltaHPct = ((curSpanY - pinchStartSpanY) / rect.height) * 100 * 1.35;
+
+        const newW = Math.max(12, Math.min(92, pinchInitBoxW + deltaWPct));
+        const newH = Math.max(12, Math.min(92, pinchInitBoxH + deltaHPct));
+
+        const isRotated = (video.videoHeight > video.videoWidth) && (physicalTilt !== 0);
+        if (isRotated) {
+          cropLongRatio = newW;
+          cropShortRatio = newH;
+        } else {
+          cropShortRatio = newW;
+          cropLongRatio = newH;
+        }
+        applyCropGuideStyle();
+      } else if (e.touches.length === 1 && (gestureMode === 'tap' || gestureMode === 'drag')) {
+        const dxPx = e.touches[0].clientX - touchStartX;
+        const dyPx = e.touches[0].clientY - touchStartY;
+        if (gestureMode === 'tap' && Math.hypot(dxPx, dyPx) > 8) {
+          gestureMode = 'drag';
+        }
+        if (gestureMode === 'drag') {
+          e.preventDefault();
+          const dxPct = (dxPx / rect.width) * 100;
+          const dyPct = (dyPx / rect.height) * 100;
+          cropCenterX = initCenterX + dxPct;
+          cropCenterY = initCenterY + dyPct;
+          applyCropGuideStyle();
+        }
+      }
+    }, { passive: false });
+
+    cameraContainer.addEventListener('touchend', (e) => {
+      if (gestureMode === 'tap' && e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        refocusCameraAt(t.clientX, t.clientY);
+      } else if (gestureMode === 'drag' || gestureMode === 'pinch') {
+        saveCropBoxState();
+      }
+      if (e.touches.length === 0) {
+        gestureMode = 'none';
+      }
     });
-    cropGuide.addEventListener('pointerup', (e) => {
-      if (!isDraggingCrop) return;
-      e.stopPropagation();
-      isDraggingCrop = false;
+
+    // PC 테스트용 클릭 초점 지원
+    cameraContainer.addEventListener('click', (e) => {
+      if ('ontouchstart' in window) return;
+      refocusCameraAt(e.clientX, e.clientY);
+    });
+
+    function saveCropBoxState() {
+      localStorage.setItem('seq_cam_crop_short', cropShortRatio);
+      localStorage.setItem('seq_cam_crop_long', cropLongRatio);
       localStorage.setItem('seq_cam_crop_cx', cropCenterX);
       localStorage.setItem('seq_cam_crop_cy', cropCenterY);
-    });
-    cropGuide.addEventListener('click', (e) => e.stopPropagation());
+    }
 
-    function resetCropPosition() {
+    function resetCropBox() {
+      cropShortRatio = 32;
+      cropLongRatio = 65;
       cropCenterX = 50;
       cropCenterY = 50;
-      localStorage.setItem('seq_cam_crop_cx', 50);
-      localStorage.setItem('seq_cam_crop_cy', 50);
+      saveCropBoxState();
       applyCropGuideStyle();
-      showToast('네모 위치 중앙 복귀됨');
+      showToast('크롭 박스 중앙 및 기본 크기 복귀');
     }
 
     function toggleCropMode() {
       isCropOn = !isCropOn;
       localStorage.setItem('seq_cam_crop', isCropOn);
       updateCropUI();
-    }
-
-    function toggleSizePanel() {
-      sizePanel.classList.toggle('open');
-    }
-
-    function updateCropDimensions() {
-      cropShortRatio = parseInt(cropWidthSlider.value);
-      cropLongRatio = parseInt(cropHeightSlider.value);
-      localStorage.setItem('seq_cam_crop_short', cropShortRatio);
-      localStorage.setItem('seq_cam_crop_long', cropLongRatio);
-      applyCropGuideStyle();
     }
 
     function applyCropGuideStyle() {
@@ -559,7 +582,6 @@
       cropToggleBtn.textContent = isCropOn ? '크롭 ON' : '크롭 OFF';
       cropToggleBtn.classList.toggle('on', isCropOn);
       cropGuide.classList.toggle('hidden', !isCropOn);
-      if (!isCropOn) sizePanel.classList.remove('open');
     }
     function switchTab(tabName) {
       document.getElementById('cameraTab').classList.toggle('active', tabName === 'camera');
@@ -857,11 +879,11 @@
       }
     }
 
-    function refocusCamera(e) {
+    function refocusCameraAt(clientX, clientY) {
       ensureCameraRunning();
-      const rect = e.currentTarget.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
+      const rect = cameraContainer.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
 
       focusRing.style.left = x + 'px';
       focusRing.style.top = y + 'px';
@@ -979,7 +1001,6 @@
       const paddedNum = String(currentNum).padStart(3, '0');
       const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
 
-      // 드래그로 이동시킨 네모 위치(cropCenterX, cropCenterY)와 크기까지 1:1 정밀 계산
       let cropBlob = null;
       if (isCropOn) {
         const contW = cameraContainer.clientWidth || window.innerWidth;

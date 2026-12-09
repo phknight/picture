@@ -353,7 +353,7 @@
     <div class="camera-container" id="cameraContainer">
       <video id="video" autoplay playsinline></video>
       <div class="crop-guide" id="cropGuide">
-        <span class="crop-guide-label" id="cropGuideLabel">토사 (3.49×6.3)</span>
+        <span class="crop-guide-label" id="cropGuideLabel">토사</span>
       </div>
       <div class="focus-ring" id="focusRing"></div>
       <div class="preview-tag" id="previewTag">
@@ -402,8 +402,8 @@
 
     // 엑셀 2003 양식 규격 상수 (토사: 너비 3.49 × 높이 6.3 / 암석: 너비 3.76 × 높이 7.01)
     const SPECIMEN_SPECS = {
-      soil: { label: '토사 (3.49×6.3)', wCm: 3.49, hCm: 6.30, outW: 554, outH: 1000 },
-      rock: { label: '암석 (3.76×7.01)', wCm: 3.76, hCm: 7.01, outW: 536, outH: 1000 }
+      soil: { label: '토사', wCm: 3.49, hCm: 6.30, outW: 554, outH: 1000 },
+      rock: { label: '암석', wCm: 3.76, hCm: 7.01, outW: 536, outH: 1000 }
     };
 
     let currentNum = parseInt(localStorage.getItem('seq_cam_num')) || 1;

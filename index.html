@@ -1069,17 +1069,26 @@
           visibleRatioY = videoRatio / contRatio;
         }
 
-        const isRotated = isStreamPortrait && (physicalTilt !== 0);
-        const visX = isRotated ? visibleRatioY : visibleRatioX;
-        const visY = isRotated ? visibleRatioX : visibleRatioY;
-
         const guideWPct = parseFloat(cropGuide.style.width) || 32;
         const guideHPct = parseFloat(cropGuide.style.height) || 65;
 
-        const effW = (guideWPct / 100) * visX;
-        const effH = (guideHPct / 100) * visY;
-        const effCx = 0.5 + ((cropCenterX - 50) / 100) * visX;
-        const effCy = 0.5 + ((cropCenterY - 50) / 100) * visY;
+        let effW, effH, effCx, effCy;
+        if (isStreamPortrait && physicalTilt === -90) {
+          effW = (guideHPct / 100) * visibleRatioY;
+          effH = (guideWPct / 100) * visibleRatioX;
+          effCx = 0.5 + ((50 - cropCenterY) / 100) * visibleRatioY;
+          effCy = 0.5 + ((cropCenterX - 50) / 100) * visibleRatioX;
+        } else if (isStreamPortrait && physicalTilt === 90) {
+          effW = (guideHPct / 100) * visibleRatioY;
+          effH = (guideWPct / 100) * visibleRatioX;
+          effCx = 0.5 + ((cropCenterY - 50) / 100) * visibleRatioY;
+          effCy = 0.5 + ((50 - cropCenterX) / 100) * visibleRatioX;
+        } else {
+          effW = (guideWPct / 100) * visibleRatioX;
+          effH = (guideHPct / 100) * visibleRatioY;
+          effCx = 0.5 + ((cropCenterX - 50) / 100) * visibleRatioX;
+          effCy = 0.5 + ((cropCenterY - 50) / 100) * visibleRatioY;
+        }
 
         const srcW = Math.max(10, Math.round(canvas.width * effW));
         const srcH = Math.max(10, Math.round(canvas.height * effH));
@@ -1090,8 +1099,8 @@
         srcY = Math.max(0, Math.min(canvas.height - srcH, srcY));
 
         const spec = SPECIMEN_SPECS[specimenMode];
-        cropCanvas.width = isRotated ? spec.outH : spec.outW;
-        cropCanvas.height = isRotated ? spec.outW : spec.outH;
+        cropCanvas.width = spec.outW;
+        cropCanvas.height = spec.outH;
         const cCtx = cropCanvas.getContext('2d');
         cCtx.drawImage(canvas, srcX, srcY, srcW, srcH, 0, 0, cropCanvas.width, cropCanvas.height);
         cropBlob = await fitToExact300KB(cropCanvas, true);

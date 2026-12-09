@@ -400,7 +400,6 @@
       navigator.serviceWorker.register('./sw.js');
     }
 
-    // 엑셀 2003 양식 규격 상수 (토사: 너비 3.49 × 높이 6.3 / 암석: 너비 3.76 × 높이 7.01)
     const SPECIMEN_SPECS = {
       soil: { label: '토사', wCm: 3.49, hCm: 6.30, outW: 554, outH: 1000 },
       rock: { label: '암석', wCm: 3.76, hCm: 7.01, outW: 536, outH: 1000 }
@@ -410,7 +409,6 @@
     let companyName = localStorage.getItem('seq_cam_company') || '';
     let isCropOn = localStorage.getItem('seq_cam_crop') !== 'false';
     let specimenMode = localStorage.getItem('seq_cam_mode') || 'soil';
-    // 가이드 박스 높이 비율 (컨테이너 높이 대비 %, 가로 폭은 비율에 맞춰 자동 계산)
     let cropScaleH = parseFloat(localStorage.getItem('seq_cam_crop_scale')) || 65;
     let cropCenterX = parseFloat(localStorage.getItem('seq_cam_crop_cx')) || 50;
     let cropCenterY = parseFloat(localStorage.getItem('seq_cam_crop_cy')) || 50;
@@ -457,7 +455,7 @@
       localStorage.setItem('seq_cam_mode', mode);
       updateModeUI();
       applyCropGuideStyle();
-      showToast(mode === 'soil' ? '토사 일축 모드 (3.49×6.3cm)' : '암석 시험 모드 (3.76×7.01cm)');
+      showToast(mode === 'soil' ? '토사 일축 모드 선택됨' : '암석 시험 모드 선택됨');
     }
 
     function updateModeUI() {
@@ -466,7 +464,6 @@
       cropGuideLabel.textContent = SPECIMEN_SPECS[specimenMode].label;
     }
 
-    // 두 손가락 핀치(고정 비율 크기 조절) + 한 손가락 드래그(위치 이동) + 탭(초점)
     let gestureMode = 'none';
     let touchStartX = 0, touchStartY = 0;
     let initCenterX = 50, initCenterY = 50;
@@ -550,10 +547,9 @@
       updateCropUI();
     }
 
-    // 실제 화면 픽셀 비율을 계산해 토사(3.49:6.3) / 암석(3.76:7.01) 정확한 직사각형 유지
     function applyCropGuideStyle() {
       const spec = SPECIMEN_SPECS[specimenMode];
-      const aspectRatio = spec.wCm / spec.hCm; // 약 0.554 (토사) / 0.536 (암석)
+      const aspectRatio = spec.wCm / spec.hCm;
       const contW = cameraContainer.clientWidth || window.innerWidth;
       const contH = cameraContainer.clientHeight || window.innerHeight;
 
@@ -574,7 +570,6 @@
         cropGuideLabel.style.right = 'auto';
         cropGuideLabel.style.transform = 'translateX(-50%) rotate(0deg)';
       } else {
-        // 가로로 눕혀 찍을 때도 시료 방향에 맞춰 긴 쪽/짧은 쪽 비율 그대로 유지
         boxW_px = contW * (cropScaleH / 100);
         boxH_px = boxW_px * aspectRatio;
         if (boxH_px > contH * 0.92) {
@@ -615,12 +610,17 @@
       cropToggleBtn.classList.toggle('on', isCropOn);
       cropGuide.classList.toggle('hidden', !isCropOn);
     }
-    function switchTab(tabName) {
+    function switchTab(tabName, fromBackBtn = false) {
+      const isGalleryActive = document.getElementById('galleryTab').classList.contains('active');
       document.getElementById('cameraTab').classList.toggle('active', tabName === 'camera');
       document.getElementById('galleryTab').classList.toggle('active', tabName === 'gallery');
       document.getElementById('tabBtnCamera').classList.toggle('active', tabName === 'camera');
       document.getElementById('tabBtnGallery').classList.toggle('active', tabName === 'gallery');
+
       if (tabName === 'gallery') {
+        if (!isGalleryActive && !fromBackBtn) {
+          history.pushState({ view: 'gallery' }, '');
+        }
         selectFirstTen();
       } else {
         ensureCameraRunning();
@@ -764,11 +764,31 @@
     function openZoom(url) {
       document.getElementById('zoomImg').src = url;
       document.getElementById('zoomOverlay').classList.add('open');
+      history.pushState({ view: 'zoom' }, '');
     }
 
-    function closeZoom() {
-      document.getElementById('zoomOverlay').classList.remove('open');
+    function closeZoom(fromBackBtn = false) {
+      const overlay = document.getElementById('zoomOverlay');
+      if (!overlay.classList.contains('open')) return;
+      overlay.classList.remove('open');
+      if (!fromBackBtn && history.state && history.state.view === 'zoom') {
+        history.back();
+      }
     }
+
+    window.addEventListener('popstate', () => {
+      const overlay = document.getElementById('zoomOverlay');
+      const isGalleryActive = document.getElementById('galleryTab').classList.contains('active');
+
+      if (overlay.classList.contains('open')) {
+        closeZoom(true);
+      } else if (isGalleryActive) {
+        switchTab('camera', true);
+      } else {
+        history.pushState({ view: 'camera' }, '');
+        showToast('종료하려면 홈 버튼을 눌러주세요');
+      }
+    });
 
     async function deleteSelectedPhotos() {
       const entries = getSubTabEntries();
@@ -1034,7 +1054,6 @@
       const paddedNum = String(currentNum).padStart(3, '0');
       const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
 
-      // 토사(554×1000) / 암석(536×1000) 항상 일정한 고정 규격(px)으로 리사이즈하여 출력
       let cropBlob = null;
       if (isCropOn) {
         const contW = cameraContainer.clientWidth || window.innerWidth;
@@ -1196,14 +1215,9 @@
       setTimeout(() => toast.classList.remove('show'), 1100);
     }
 
+    history.replaceState({ view: 'camera' }, '');
     loadSavedPhotos();
     startCamera();
   </script>
 </body>
 </html>
-
-
-
-
-
-

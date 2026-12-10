@@ -400,6 +400,9 @@
       navigator.serviceWorker.register('./sw.js');
     }
 
+    // 엑셀 2003 (96 DPI 기준) 실제 cm 규격 1:1 고정 출력
+    // 토사: 너비 3.49cm (132px) × 높이 6.30cm (238px)
+    // 암석: 너비 3.76cm (142px) × 높이 7.01cm (265px)
     const SPECIMEN_SPECS = {
       soil: { label: '토사', outW: 132, outH: 238 },
       rock: { label: '암석', outW: 142, outH: 265 }
@@ -1032,8 +1035,8 @@
       }
       playShutterFeedback();
 
-      let vw = video.videoWidth;
-      let vh = video.videoHeight;
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
       const isStreamPortrait = vh > vw;
       let rotateDeg = 0;
 
@@ -1060,59 +1063,60 @@
       const paddedNum = String(currentNum).padStart(3, '0');
       const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
 
-      // 화면에서 지정한 초록색 박스 안쪽만 1픽셀 오차 없이 잘라내고, 높이를 엑셀 규격(238/265px)에 맞춤
+      // 화면에 그려진 실제 cropGuide 사각형과 video 사각형의 교차 좌표를 1px 오차 없이 직접 계산
       let cropBlob = null;
       if (isCropOn) {
-        const contW = cameraContainer.clientWidth || window.innerWidth;
-        const contH = cameraContainer.clientHeight || window.innerHeight;
+        const vRect = video.getBoundingClientRect();
+        const gRect = cropGuide.getBoundingClientRect();
+
+        // object-fit: cover 로 화면에 보이는 실제 비디오 영역 계산
         const videoRatio = vw / vh;
-        const contRatio = contW / contH;
-
-        let visibleRatioX = 1;
-        let visibleRatioY = 1;
-        if (videoRatio > contRatio) {
-          visibleRatioX = contRatio / videoRatio;
+        const elemRatio = vRect.width / vRect.height;
+        let visW = vw, visH = vh, offsetX = 0, offsetY = 0;
+        if (videoRatio > elemRatio) {
+          visW = vh * elemRatio;
+          offsetX = (vw - visW) / 2;
         } else {
-          visibleRatioY = videoRatio / contRatio;
+          visH = vw / elemRatio;
+          offsetY = (vh - visH) / 2;
         }
 
-        const guideWPct = parseFloat(cropGuide.style.width) || 32;
-        const guideHPct = parseFloat(cropGuide.style.height) || 65;
+        // 원본 비디오(vw × vh) 기준 가이드 박스의 정확한 픽셀 위치
+        const vx1 = offsetX + ((gRect.left - vRect.left) / vRect.width) * visW;
+        const vy1 = offsetY + ((gRect.top - vRect.top) / vRect.height) * visH;
+        const vx2 = vx1 + (gRect.width / vRect.width) * visW;
+        const vy2 = vy1 + (gRect.height / vRect.height) * visH;
 
-        let effW, effH, effCx, effCy;
-        if (isStreamPortrait && physicalTilt === -90) {
-          effW = (guideHPct / 100) * visibleRatioY;
-          effH = (guideWPct / 100) * visibleRatioX;
-          effCx = 0.5 + ((50 - cropCenterY) / 100) * visibleRatioY;
-          effCy = 0.5 + ((cropCenterX - 50) / 100) * visibleRatioX;
-        } else if (isStreamPortrait && physicalTilt === 90) {
-          effW = (guideHPct / 100) * visibleRatioY;
-          effH = (guideWPct / 100) * visibleRatioX;
-          effCx = 0.5 + ((cropCenterY - 50) / 100) * visibleRatioY;
-          effCy = 0.5 + ((50 - cropCenterX) / 100) * visibleRatioX;
+        // 회전된 최종 canvas 좌표계로 변환
+        let sx1, sy1, sx2, sy2;
+        if (rotateDeg === 90) {
+          sx1 = vh - vy2;
+          sy1 = vx1;
+          sx2 = vh - vy1;
+          sy2 = vx2;
+        } else if (rotateDeg === -90) {
+          sx1 = vy1;
+          sy1 = vw - vx2;
+          sx2 = vy2;
+          sy2 = vw - vx1;
         } else {
-          effW = (guideWPct / 100) * visibleRatioX;
-          effH = (guideHPct / 100) * visibleRatioY;
-          effCx = 0.5 + ((cropCenterX - 50) / 100) * visibleRatioX;
-          effCy = 0.5 + ((cropCenterY - 50) / 100) * visibleRatioY;
+          sx1 = vx1;
+          sy1 = vy1;
+          sx2 = vx2;
+          sy2 = vy2;
         }
 
-        const srcW = Math.max(10, Math.round(canvas.width * effW));
-        const srcH = Math.max(10, Math.round(canvas.height * effH));
-        let srcX = Math.round(canvas.width * effCx - srcW / 2);
-        let srcY = Math.round(canvas.height * effCy - srcH / 2);
+        const srcX = Math.max(0, Math.min(canvas.width - 10, Math.round(sx1)));
+        const srcY = Math.max(0, Math.min(canvas.height - 10, Math.round(sy1)));
+        const srcW = Math.max(10, Math.min(canvas.width - srcX, Math.round(sx2 - sx1)));
+        const srcH = Math.max(10, Math.min(canvas.height - srcY, Math.round(sy2 - sy1)));
 
-        srcX = Math.max(0, Math.min(canvas.width - srcW, srcX));
-        srcY = Math.max(0, Math.min(canvas.height - srcH, srcY));
-
-        // 자른 원본의 가로:세로 비율을 100% 보존하여 주변 배경 유입 차단
+        // 어떤 비율로 잘랐든 최종 아웃풋은 항상 토사(132×238) / 암석(142×265) 고정 규격으로 출력
         const spec = SPECIMEN_SPECS[specimenMode];
-        const actualRatio = srcW / srcH;
+        cropCanvas.width = spec.outW;
         cropCanvas.height = spec.outH;
-        cropCanvas.width = Math.max(20, Math.round(spec.outH * actualRatio));
-
         const cCtx = cropCanvas.getContext('2d');
-        cCtx.drawImage(canvas, srcX, srcY, srcW, srcH, 0, 0, cropCanvas.width, cropCanvas.height);
+        cCtx.drawImage(canvas, srcX, srcY, srcW, srcH, 0, 0, spec.outW, spec.outH);
         cropBlob = await fitToExact300KB(cropCanvas, true);
       }
 
@@ -1241,3 +1245,9 @@
   </script>
 </body>
 </html>
+
+
+
+
+
+

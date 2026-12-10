@@ -400,16 +400,18 @@
       navigator.serviceWorker.register('./sw.js');
     }
 
+    // 엑셀 2003 (96 DPI 기준) 실제 cm 크기와 1:1로 일치하는 픽셀 규격
+    // 토사: 너비 3.49cm (132px) × 높이 6.30cm (238px)
+    // 암석: 너비 3.76cm (142px) × 높이 7.01cm (265px)
     const SPECIMEN_SPECS = {
-      soil: { label: '토사', outW: 554, outH: 1000 },
-      rock: { label: '암석', outW: 536, outH: 1000 }
+      soil: { label: '토사', outW: 132, outH: 238 },
+      rock: { label: '암석', outW: 142, outH: 265 }
     };
 
     let currentNum = parseInt(localStorage.getItem('seq_cam_num')) || 1;
     let companyName = localStorage.getItem('seq_cam_company') || '';
     let isCropOn = localStorage.getItem('seq_cam_crop') !== 'false';
     let specimenMode = localStorage.getItem('seq_cam_mode') || 'soil';
-    // 비율 고정 없이 자유롭게 조절되는 가로·세로 크기 (%)
     let cropShortRatio = parseFloat(localStorage.getItem('seq_cam_crop_short')) || 32;
     let cropLongRatio = parseFloat(localStorage.getItem('seq_cam_crop_long')) || 65;
     let cropCenterX = parseFloat(localStorage.getItem('seq_cam_crop_cx')) || 50;
@@ -456,7 +458,7 @@
       specimenMode = mode;
       localStorage.setItem('seq_cam_mode', mode);
       updateModeUI();
-      showToast(mode === 'soil' ? '토사 출력 규격 선택됨' : '암석 출력 규격 선택됨');
+      showToast(mode === 'soil' ? '토사 규격 (6.3×3.49cm) 선택됨' : '암석 규격 (7.01×3.76cm) 선택됨');
     }
 
     function updateModeUI() {
@@ -465,7 +467,6 @@
       cropGuideLabel.textContent = SPECIMEN_SPECS[specimenMode].label;
     }
 
-    // 두 손가락 가로·세로 독립 자유 핀치 조절 + 한 손가락 드래그 위치 이동
     let gestureMode = 'none';
     let touchStartX = 0, touchStartY = 0;
     let initCenterX = 50, initCenterY = 50;
@@ -997,10 +998,15 @@
     }
 
     async function fitToExact300KB(sourceCanvas, isCrop = false) {
-      const maxDim = isCrop ? 1280 : 1920;
+      if (isCrop) {
+        // 잘린 사진은 이미 132x238 / 142x265로 축소되었으므로 자연스러운 경량 용량(약 15~35KB)으로 저장
+        return await new Promise(res => sourceCanvas.toBlob(res, 'image/jpeg', 0.88));
+      }
+
+      const maxDim = 1920;
       let w = sourceCanvas.width;
       let h = sourceCanvas.height;
-      if (!isCrop && (w > maxDim || h > maxDim)) {
+      if (w > maxDim || h > maxDim) {
         if (w > h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
         else { w = Math.round(w * (maxDim / h)); h = maxDim; }
       }
@@ -1058,7 +1064,6 @@
       const paddedNum = String(currentNum).padStart(3, '0');
       const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
 
-      // 자유롭게 설정한 크롭 박스 영역을 잘라낸 뒤, 토사(554×1000) / 암석(536×1000) 고정 출력 사이즈로 저장
       let cropBlob = null;
       if (isCropOn) {
         const contW = cameraContainer.clientWidth || window.innerWidth;
@@ -1174,7 +1179,8 @@
       selectFirstTen();
       await syncAllPhotosToDB();
       const fullKB = Math.round(fullBlob.size / 1024);
-      showToast(cropBlob ? `${currentNum}번 원본(${fullKB}KB) + ${specimenMode === 'soil' ? '토사' : '암석'} 저장됨` : `${currentNum}번 촬영 완료 (${fullKB}KB)`);
+      const cropKB = cropBlob ? Math.round(cropBlob.size / 1024) : 0;
+      showToast(cropBlob ? `${currentNum}번 원본(${fullKB}KB) + ${specimenMode === 'soil' ? '토사' : '암석'}(${cropKB}KB)` : `${currentNum}번 촬영 완료 (${fullKB}KB)`);
       currentNum++;
       updateUI();
     }

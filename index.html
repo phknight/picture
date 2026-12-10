@@ -400,9 +400,6 @@
       navigator.serviceWorker.register('./sw.js');
     }
 
-    // 엑셀 2003 (96 DPI 기준) 실제 cm 크기와 1:1로 일치하는 픽셀 규격
-    // 토사: 너비 3.49cm (132px) × 높이 6.30cm (238px)
-    // 암석: 너비 3.76cm (142px) × 높이 7.01cm (265px)
     const SPECIMEN_SPECS = {
       soil: { label: '토사', outW: 132, outH: 238 },
       rock: { label: '암석', outW: 142, outH: 265 }
@@ -999,7 +996,6 @@
 
     async function fitToExact300KB(sourceCanvas, isCrop = false) {
       if (isCrop) {
-        // 잘린 사진은 이미 132x238 / 142x265로 축소되었으므로 자연스러운 경량 용량(약 15~35KB)으로 저장
         return await new Promise(res => sourceCanvas.toBlob(res, 'image/jpeg', 0.88));
       }
 
@@ -1064,6 +1060,7 @@
       const paddedNum = String(currentNum).padStart(3, '0');
       const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
 
+      // 화면에서 지정한 초록색 박스 안쪽만 1픽셀 오차 없이 잘라내고, 높이를 엑셀 규격(238/265px)에 맞춤
       let cropBlob = null;
       if (isCropOn) {
         const contW = cameraContainer.clientWidth || window.innerWidth;
@@ -1108,9 +1105,12 @@
         srcX = Math.max(0, Math.min(canvas.width - srcW, srcX));
         srcY = Math.max(0, Math.min(canvas.height - srcH, srcY));
 
+        // 자른 원본의 가로:세로 비율을 100% 보존하여 주변 배경 유입 차단
         const spec = SPECIMEN_SPECS[specimenMode];
-        cropCanvas.width = spec.outW;
+        const actualRatio = srcW / srcH;
         cropCanvas.height = spec.outH;
+        cropCanvas.width = Math.max(20, Math.round(spec.outH * actualRatio));
+
         const cCtx = cropCanvas.getContext('2d');
         cCtx.drawImage(canvas, srcX, srcY, srcW, srcH, 0, 0, cropCanvas.width, cropCanvas.height);
         cropBlob = await fitToExact300KB(cropCanvas, true);

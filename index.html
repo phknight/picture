@@ -401,15 +401,17 @@
     }
 
     const SPECIMEN_SPECS = {
-      soil: { label: '토사', wCm: 3.49, hCm: 6.30, outW: 554, outH: 1000 },
-      rock: { label: '암석', wCm: 3.76, hCm: 7.01, outW: 536, outH: 1000 }
+      soil: { label: '토사', outW: 554, outH: 1000 },
+      rock: { label: '암석', outW: 536, outH: 1000 }
     };
 
     let currentNum = parseInt(localStorage.getItem('seq_cam_num')) || 1;
     let companyName = localStorage.getItem('seq_cam_company') || '';
     let isCropOn = localStorage.getItem('seq_cam_crop') !== 'false';
     let specimenMode = localStorage.getItem('seq_cam_mode') || 'soil';
-    let cropScaleH = parseFloat(localStorage.getItem('seq_cam_crop_scale')) || 65;
+    // 비율 고정 없이 자유롭게 조절되는 가로·세로 크기 (%)
+    let cropShortRatio = parseFloat(localStorage.getItem('seq_cam_crop_short')) || 32;
+    let cropLongRatio = parseFloat(localStorage.getItem('seq_cam_crop_long')) || 65;
     let cropCenterX = parseFloat(localStorage.getItem('seq_cam_crop_cx')) || 50;
     let cropCenterY = parseFloat(localStorage.getItem('seq_cam_crop_cy')) || 50;
 
@@ -454,8 +456,7 @@
       specimenMode = mode;
       localStorage.setItem('seq_cam_mode', mode);
       updateModeUI();
-      applyCropGuideStyle();
-      showToast(mode === 'soil' ? '토사 일축 모드 선택됨' : '암석 시험 모드 선택됨');
+      showToast(mode === 'soil' ? '토사 출력 규격 선택됨' : '암석 출력 규격 선택됨');
     }
 
     function updateModeUI() {
@@ -464,18 +465,23 @@
       cropGuideLabel.textContent = SPECIMEN_SPECS[specimenMode].label;
     }
 
+    // 두 손가락 가로·세로 독립 자유 핀치 조절 + 한 손가락 드래그 위치 이동
     let gestureMode = 'none';
     let touchStartX = 0, touchStartY = 0;
     let initCenterX = 50, initCenterY = 50;
-    let pinchStartDist = 0, pinchInitScale = 65;
+    let pinchStartSpanX = 0, pinchStartSpanY = 0;
+    let pinchInitBoxW = 32, pinchInitBoxH = 65;
 
     cameraContainer.addEventListener('touchstart', (e) => {
       if (e.touches.length === 2 && isCropOn) {
         e.preventDefault();
         gestureMode = 'pinch';
         const t1 = e.touches[0], t2 = e.touches[1];
-        pinchStartDist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
-        pinchInitScale = cropScaleH;
+        pinchStartSpanX = Math.abs(t1.clientX - t2.clientX);
+        pinchStartSpanY = Math.abs(t1.clientY - t2.clientY);
+        const isRotated = (video.videoHeight > video.videoWidth) && (physicalTilt !== 0);
+        pinchInitBoxW = isRotated ? cropLongRatio : cropShortRatio;
+        pinchInitBoxH = isRotated ? cropShortRatio : cropLongRatio;
       } else if (e.touches.length === 1) {
         gestureMode = 'tap';
         touchStartX = e.touches[0].clientX;
@@ -492,9 +498,23 @@
       if (e.touches.length === 2 && gestureMode === 'pinch') {
         e.preventDefault();
         const t1 = e.touches[0], t2 = e.touches[1];
-        const curDist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
-        const deltaPct = ((curDist - pinchStartDist) / Math.min(rect.width, rect.height)) * 100 * 1.1;
-        cropScaleH = Math.max(20, Math.min(92, pinchInitScale + deltaPct));
+        const curSpanX = Math.abs(t1.clientX - t2.clientX);
+        const curSpanY = Math.abs(t1.clientY - t2.clientY);
+
+        const deltaWPct = ((curSpanX - pinchStartSpanX) / rect.width) * 100 * 1.35;
+        const deltaHPct = ((curSpanY - pinchStartSpanY) / rect.height) * 100 * 1.35;
+
+        const newW = Math.max(12, Math.min(92, pinchInitBoxW + deltaWPct));
+        const newH = Math.max(12, Math.min(92, pinchInitBoxH + deltaHPct));
+
+        const isRotated = (video.videoHeight > video.videoWidth) && (physicalTilt !== 0);
+        if (isRotated) {
+          cropLongRatio = newW;
+          cropShortRatio = newH;
+        } else {
+          cropShortRatio = newW;
+          cropLongRatio = newH;
+        }
         applyCropGuideStyle();
       } else if (e.touches.length === 1 && (gestureMode === 'tap' || gestureMode === 'drag')) {
         const dxPx = e.touches[0].clientX - touchStartX;
@@ -527,13 +547,15 @@
     });
 
     function saveCropBoxState() {
-      localStorage.setItem('seq_cam_crop_scale', cropScaleH);
+      localStorage.setItem('seq_cam_crop_short', cropShortRatio);
+      localStorage.setItem('seq_cam_crop_long', cropLongRatio);
       localStorage.setItem('seq_cam_crop_cx', cropCenterX);
       localStorage.setItem('seq_cam_crop_cy', cropCenterY);
     }
 
     function resetCropBox() {
-      cropScaleH = 65;
+      cropShortRatio = 32;
+      cropLongRatio = 65;
       cropCenterX = 50;
       cropCenterY = 50;
       saveCropBoxState();
@@ -548,54 +570,36 @@
     }
 
     function applyCropGuideStyle() {
-      const spec = SPECIMEN_SPECS[specimenMode];
-      const aspectRatio = spec.wCm / spec.hCm;
-      const contW = cameraContainer.clientWidth || window.innerWidth;
-      const contH = cameraContainer.clientHeight || window.innerHeight;
-
       const isStreamPortrait = video.videoHeight > video.videoWidth;
-      const isRotated = isStreamPortrait && (physicalTilt !== 0);
+      let wPct = cropShortRatio;
+      let hPct = cropLongRatio;
 
-      let boxW_px, boxH_px;
-      if (!isRotated) {
-        boxH_px = contH * (cropScaleH / 100);
-        boxW_px = boxH_px * aspectRatio;
-        if (boxW_px > contW * 0.92) {
-          boxW_px = contW * 0.92;
-          boxH_px = boxW_px / aspectRatio;
-        }
+      if (isStreamPortrait && physicalTilt === -90) {
+        wPct = cropLongRatio;
+        hPct = cropShortRatio;
+        cropGuideLabel.style.top = '50%';
+        cropGuideLabel.style.bottom = 'auto';
+        cropGuideLabel.style.left = 'auto';
+        cropGuideLabel.style.right = '-14px';
+        cropGuideLabel.style.transform = 'translate(50%, -50%) rotate(90deg)';
+      } else if (isStreamPortrait && physicalTilt === 90) {
+        wPct = cropLongRatio;
+        hPct = cropShortRatio;
+        cropGuideLabel.style.top = '50%';
+        cropGuideLabel.style.bottom = 'auto';
+        cropGuideLabel.style.left = '-14px';
+        cropGuideLabel.style.right = 'auto';
+        cropGuideLabel.style.transform = 'translate(-50%, -50%) rotate(-90deg)';
+      } else {
         cropGuideLabel.style.top = '-20px';
         cropGuideLabel.style.bottom = 'auto';
         cropGuideLabel.style.left = '50%';
         cropGuideLabel.style.right = 'auto';
         cropGuideLabel.style.transform = 'translateX(-50%) rotate(0deg)';
-      } else {
-        boxW_px = contW * (cropScaleH / 100);
-        boxH_px = boxW_px * aspectRatio;
-        if (boxH_px > contH * 0.92) {
-          boxH_px = contH * 0.92;
-          boxW_px = boxH_px / aspectRatio;
-        }
-        if (physicalTilt === -90) {
-          cropGuideLabel.style.top = '50%';
-          cropGuideLabel.style.bottom = 'auto';
-          cropGuideLabel.style.left = 'auto';
-          cropGuideLabel.style.right = '-14px';
-          cropGuideLabel.style.transform = 'translate(50%, -50%) rotate(90deg)';
-        } else {
-          cropGuideLabel.style.top = '50%';
-          cropGuideLabel.style.bottom = 'auto';
-          cropGuideLabel.style.left = '-14px';
-          cropGuideLabel.style.right = 'auto';
-          cropGuideLabel.style.transform = 'translate(-50%, -50%) rotate(-90deg)';
-        }
       }
 
-      const wPct = (boxW_px / contW) * 100;
-      const hPct = (boxH_px / contH) * 100;
       const halfW = wPct / 2;
       const halfH = hPct / 2;
-
       cropCenterX = Math.max(halfW, Math.min(100 - halfW, cropCenterX));
       cropCenterY = Math.max(halfH, Math.min(100 - halfH, cropCenterY));
 
@@ -973,7 +977,7 @@
     window.addEventListener('focus', ensureCameraRunning);
 
     function playShutterFeedback() {
-      if (navigator.vibrate) navigator.vibrate(90, 45, 90);
+      if (navigator.vibrate) navigator.vibrate([90, 45, 90]);
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = new AudioCtx();
@@ -1054,6 +1058,7 @@
       const paddedNum = String(currentNum).padStart(3, '0');
       const safeCompany = companyName ? `_${companyName.replace(/[\\/:*?"<>|]/g, '')}` : '';
 
+      // 자유롭게 설정한 크롭 박스 영역을 잘라낸 뒤, 토사(554×1000) / 암석(536×1000) 고정 출력 사이즈로 저장
       let cropBlob = null;
       if (isCropOn) {
         const contW = cameraContainer.clientWidth || window.innerWidth;
